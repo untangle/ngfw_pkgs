@@ -313,6 +313,7 @@ function hasV2Shape(rows) {
  */
 export function convertLegacyGridRows(rows, gridId) {
   if (!Array.isArray(rows)) throw new Error('Grid import must be a JSON array.')
+  if (rows.includes(null)) throw new Error('Grid import rows cannot contain null.')
 
   // Current v2 files contain native arrays and should pass through exactly as
   // uploaded. Jabsorb collection wrappers are normalized only for non-v2 rows.
