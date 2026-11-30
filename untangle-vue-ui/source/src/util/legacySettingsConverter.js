@@ -291,6 +291,7 @@ function hasV2Shape(rows) {
       action !== null &&
       typeof action === 'object' &&
       !Array.isArray(action) &&
+      action.javaClass === V2_ACTION_CLASS &&
       typeof action.type === 'string' &&
       Array.isArray(row.conditions)
     ) {
