@@ -5,9 +5,13 @@ import vuntangle from './plugins/vuntangle'
 import router from './router'
 import store from './store'
 import App from './App'
+import { convertLegacyGridRows } from './util/legacySettingsConverter'
 import './scss/common.scss'
 
 new Vue({
+  provide: {
+    legacySettingsConverter: convertLegacyGridRows,
+  },
   vuetify,
   vuntangle,
   router,
