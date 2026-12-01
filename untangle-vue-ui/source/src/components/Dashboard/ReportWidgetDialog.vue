@@ -28,6 +28,10 @@
         <div class="report-widget-dialog__chart">
           <preview-report :view="previewView" @fetch-data="$emit('fetch-data', $event)" />
         </div>
+        <div v-if="widgetAlreadyExists" class="report-widget-dialog__exists-warning">
+          <v-icon small color="info" class="mr-1">mdi-information</v-icon>
+          {{ $t('this_report_widget_already_exists_in_dashboard') }}
+        </div>
         <div class="report-widget-dialog__settings">
           <v-checkbox v-model="enabled" label="Enabled" dense hide-details class="mt-0" />
           <v-select
@@ -39,8 +43,8 @@
             hide-details
             class="mt-2"
           />
-          <div v-if="isEventReport" class="report-widget-dialog__columns mt-2">
-            <div class="report-widget-dialog__columns-header">
+          <div v-if="isEventReport || displayColumns !== null" class="report-widget-dialog__columns mt-2">
+            <div v-if="isEventReport" class="report-widget-dialog__columns-header">
               <strong>Columns:</strong>
               <v-checkbox
                 v-model="useDefaultColumns"
@@ -52,7 +56,7 @@
               />
             </div>
             <v-combobox
-              v-if="!useDefaultColumns"
+              v-if="displayColumns !== null"
               v-model="displayColumns"
               :items="displayColumnOptions"
               item-text="text"
@@ -90,7 +94,7 @@
         $conditions: () => [],
         $conditionOperators: () => [],
         $conditionColumns: () => [],
-        $conditionFormatValue: () => (column, value) => value,
+        $conditionFormatValue: () => (_column, value) => value,
         $conditionValueOptions: () => ({}),
         $enableExportCsv: () => false,
         $timeRange: () => this.previewTimeRange,
@@ -114,6 +118,7 @@
       supportedReportIds: { type: Array, default: () => [] },
       initialReportId: { type: String, default: '' },
       buildReportView: { type: Function, default: null },
+      existingEntryIds: { type: Array, default: () => [] },
     },
     data: () => ({
       highlightedReportId: null,
@@ -139,10 +144,14 @@
       selectedReportSupported() {
         return this.supportedReportIds.includes(this.selectedReportId)
       },
+      widgetAlreadyExists() {
+        return !!this.selectedReport && this.existingEntryIds.includes(this.selectedReport.uniqueId)
+      },
       isEventReport() {
         return this.selectedReport?.type === 'EVENT_LIST'
       },
       displayColumnOptions() {
+        if (!this.isEventReport) return []
         const fields = tableFields[this.selectedReport?.table] || []
         return fields.map(value => ({ value, text: this.$t(value) }))
       },
@@ -151,8 +160,8 @@
           return null
         }
         const report =
-          this.isEventReport && !this.useDefaultColumns
-            ? { ...this.selectedReport, defaultColumns: this.displayColumns || [] }
+          this.isEventReport && !this.useDefaultColumns && this.displayColumns?.length
+            ? { ...this.selectedReport, defaultColumns: this.displayColumns }
             : this.selectedReport
         return this.buildReportView(report)
       },
@@ -195,8 +204,13 @@
         this.enabled = true
         this.refreshIntervalSec = 60
         const selectedReport = this.reports.find(item => item.uniqueId === report.id) || report
-        this.displayColumns = selectedReport.defaultColumns ? [...selectedReport.defaultColumns] : null
-        this.useDefaultColumns = !this.isEventReport
+        if (this.isEventReport) {
+          this.displayColumns = []
+          this.useDefaultColumns = false
+        } else {
+          this.displayColumns = selectedReport.defaultColumns != null ? [...selectedReport.defaultColumns] : null
+          this.useDefaultColumns = true
+        }
       },
       selectReportById(reportId) {
         const report = this.reports.find(item => item.uniqueId === reportId)
@@ -209,11 +223,7 @@
       },
       updateDefaultColumns(value) {
         this.useDefaultColumns = value
-        if (value) {
-          this.displayColumns = null
-        } else if (!Array.isArray(this.displayColumns)) {
-          this.displayColumns = [...(this.selectedReport?.defaultColumns || [])]
-        }
+        this.displayColumns = value ? null : []
       },
       addWidget() {
         if (!this.selectedReport || !this.selectedReportSupported) {
@@ -232,10 +242,10 @@
 <style lang="scss" scoped>
   .report-widget-dialog {
     display: flex;
-    height: 500px;
-    max-height: calc(100vh - 220px);
+    height: 690px;
+    max-height: calc(100vh - 170px);
     gap: 16px;
-    overflow: hidden;
+    overflow: auto;
   }
   .report-widget-dialog__report-list {
     height: 100%;
@@ -247,6 +257,17 @@
   .report-widget-dialog__reports-nav {
     padding: 8px;
   }
+  .report-widget-dialog__exists-warning {
+    display: flex;
+    align-items: center;
+    padding: 6px 8px;
+    background-color: #f5f5f5;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    font-size: 13px;
+    color: #555;
+    margin-bottom: 8px;
+  }
   .report-widget-dialog__settings {
     border-top: 1px solid #ddd;
     padding: 8px 0 0;
@@ -257,7 +278,7 @@
     min-width: 0;
     flex: 1;
     flex-direction: column;
-    overflow-y: auto;
+    overflow-y: hidden;
   }
   .report-widget-dialog__chart {
     min-height: 390px;
