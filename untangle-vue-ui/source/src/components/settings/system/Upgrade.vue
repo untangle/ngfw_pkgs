@@ -129,14 +129,14 @@
           this.showUpgradeIssues = false
           this.showUpgradeButton = false
           const issues = result?.set || {}
-          this.upgradeIssueText = issues
-          const numIssues = Object.keys(issues).length
+          const issueKeys = Object.keys(issues)
+          const numIssues = issueKeys.length
           if (numIssues === 0) {
             this.showUpgradeButton = true
             this.upgradeIssueText = ''
           } else {
             this.showUpgradeButton = false
-            this.upgradeIssueText = this.formatIssueMessage(issues)
+            this.upgradeIssueText = this.formatIssueMessage(issueKeys)
             this.showUpgradeIssues = true
           }
         } catch (ex) {
@@ -144,16 +144,18 @@
         }
       },
 
-      formatIssueMessage(issues) {
-        let msg = `upgrades_are_ready_but_unable_to_install<br/>`
-        switch (issues) {
-          case 'LOW_DISK':
-            msg += `• ${this.$t('not_enough_disk_space')}`
-            break
-          default:
-            msg += `${this.$t('unknown_issue')}: ${issues}`
-            break
-        }
+      formatIssueMessage(issueKeys) {
+        let msg = `${this.$t('upgrades_are_ready_but_unable_to_install')}<br/>`
+        issueKeys.forEach(issue => {
+          switch (issue) {
+            case 'LOW_DISK':
+              msg += `• ${this.$t('not_enough_disk_space')}<br/>`
+              break
+            default:
+              msg += `• ${this.$t('unknown_issue')}: ${issue}<br/>`
+              break
+          }
+        })
         return msg
       },
 
