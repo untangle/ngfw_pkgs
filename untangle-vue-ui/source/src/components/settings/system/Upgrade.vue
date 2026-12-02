@@ -88,6 +88,7 @@
       title: '',
       text: '',
       showDialog: false,
+      reloadOnClose: false,
     }),
 
     computed: {
@@ -100,60 +101,74 @@
     },
 
     methods: {
+      // Closes the warning dialog and reloads the page after the upgrade is complete if the reloadOnClose flag is set
       closeWarning() {
         this.showDialog = false
+        if (this.reloadOnClose) {
+          this.reloadOnClose = false
+          window.location.reload()
+        }
       },
 
+      // Checks for available upgrades and updates the UI accordingly
       async checkUpgrades() {
         this.$store.commit('SET_LOADER', true)
-
-        this.isUpgradeAvailable = await new Promise((resolve, reject) =>
-          window.rpc.systemManager.upgradesAvailable((res, err) => (err ? reject(err) : resolve(res))),
-        ).finally(() => this.$store.commit('SET_LOADER', false))
-
-        if (this.isUpgradeAvailable) {
-          this.canUpgrade()
-        } else {
-          this.upgradeText = true
+        try {
+          this.isUpgradeAvailable = await new Promise((resolve, reject) =>
+            window.rpc.systemManager.upgradesAvailable((res, err) => (err ? reject(err) : resolve(res))),
+          )
+          if (this.isUpgradeAvailable) {
+            this.canUpgrade()
+          } else {
+            this.upgradeText = true
+          }
+        } catch (ex) {
+          Util.handleException(ex)
+        } finally {
+          this.$store.commit('SET_LOADER', false)
         }
-        this.$store.commit('SET_LOADER', false)
       },
 
+      // On upgrade button click, checks if the system can upgrade and handles any issues
       async canUpgrade() {
+        this.$store.commit('SET_LOADER', true)
         try {
-          this.$store.commit('SET_LOADER', true)
           const result = await new Promise((resolve, reject) =>
             window.rpc.systemManager.canUpgrade((res, err) => (err ? reject(err) : resolve(res))),
-          ).finally(() => this.$store.commit('SET_LOADER', false))
-
+          )
           this.showUpgradeIssues = false
           this.showUpgradeButton = false
           const issues = result?.set || {}
-          this.upgradeIssueText = issues
-          const numIssues = Object.keys(issues).length
+          const issueKeys = Object.keys(issues)
+          const numIssues = issueKeys.length
           if (numIssues === 0) {
             this.showUpgradeButton = true
             this.upgradeIssueText = ''
           } else {
             this.showUpgradeButton = false
-            this.upgradeIssueText = this.formatIssueMessage(issues)
+            this.upgradeIssueText = this.formatIssueMessage(issueKeys)
             this.showUpgradeIssues = true
           }
         } catch (ex) {
           Util.handleException(ex)
+        } finally {
+          this.$store.commit('SET_LOADER', false)
         }
       },
 
-      formatIssueMessage(issues) {
-        let msg = `upgrades_are_ready_but_unable_to_install<br/>`
-        switch (issues) {
-          case 'LOW_DISK':
-            msg += `• ${this.$t('not_enough_disk_space')}`
-            break
-          default:
-            msg += `${this.$t('unknown_issue')}: ${issues}`
-            break
-        }
+      // Formats the issue message based on the provided issue keys, returning a string with the appropriate messages for each issue
+      formatIssueMessage(issueKeys) {
+        let msg = `${this.$t('upgrades_are_ready_but_unable_to_install')}<br/>`
+        issueKeys.forEach(issue => {
+          switch (issue) {
+            case 'LOW_DISK':
+              msg += `• ${this.$t('not_enough_disk_space')}<br/>`
+              break
+            default:
+              msg += `• ${this.$t('unknown_issue')}: ${issue}<br/>`
+              break
+          }
+        })
         return msg
       },
 
@@ -177,89 +192,111 @@
         store.commit('SET_LOADER', false)
       },
 
+      // Initiates the upgrade process, checking disk health before proceeding
       async onUpgradeNowClick() {
         this.$store.commit('SET_LOADER', true)
-        const diskHealthStatus = await new Promise((resolve, reject) =>
-          window.rpc.systemManager.checkDiskHealth((res, err) => (err ? reject(err) : resolve(res))),
-        ).finally(() => this.$store.commit('SET_LOADER', false))
-        if (diskHealthStatus.includes("'fail'")) {
-          this.diskHealthMessage = this.$t('disk_health_message')
-          this.diskHealthDialog = true
-        } else {
-          this.downloadUpgrades()
+        try {
+          const diskHealthStatus = await new Promise((resolve, reject) =>
+            window.rpc.systemManager.checkDiskHealth((res, err) => (err ? reject(err) : resolve(res))),
+          )
+          if (diskHealthStatus.includes("'fail'")) {
+            this.diskHealthMessage = this.$t('disk_health_message')
+            this.diskHealthDialog = true
+          } else {
+            this.downloadUpgrades()
+          }
+        } catch (ex) {
+          Util.handleException(ex)
+        } finally {
+          this.$store.commit('SET_LOADER', false)
         }
       },
 
+      // Proceeds with the upgrade despite disk health issues, setting a flag to skip the disk check and initiating the download of upgrades
       proceedWithDiskIssue() {
         this.diskHealthDialog = false
         this.setSkipDiskCheckFlag(true)
         this.downloadUpgrades()
       },
 
+      // Cancels the disk health warning dialog without proceeding with the upgrade
       cancelDiskIssue() {
         this.diskHealthDialog = false
       },
 
+      // Sets the skip disk check flag in the system manager
       setSkipDiskCheckFlag(skipDiskCheck) {
         window.rpc.systemManager.setSkipDiskCheck(skipDiskCheck)
       },
 
+      // Initiates the download of upgrades and handles the download status
       async downloadUpgrades() {
         this.downloadText = this.$t('downloading_upgrade')
         this.checkDownloadStatus = true
 
         this.$store.commit('SET_LOADER', true)
-        const downloadUpgrades = await new Promise((resolve, reject) =>
-          window.rpc.systemManager.downloadUpgrades((res, err) => (err ? reject(err) : resolve(res))),
-        ).finally(() => this.$store.commit('SET_LOADER', false))
-        this.checkDownloadStatus = false
-
-        if (downloadUpgrades) {
-          this.upgrade()
-        } else {
-          this.showDialog = true
-          this.title = this.$t('warning')
-          this.text = this.$t('downloading_failed')
-          this.setSkipDiskCheckFlag(false)
+        try {
+          const downloadUpgrades = await new Promise((resolve, reject) =>
+            window.rpc.systemManager.downloadUpgrades((res, err) => (err ? reject(err) : resolve(res))),
+          )
+          this.checkDownloadStatus = false
+          if (downloadUpgrades) {
+            this.upgrade()
+          } else {
+            this.showDialog = true
+            this.title = this.$t('warning')
+            this.text = this.$t('downloading_failed')
+            this.setSkipDiskCheckFlag(false)
+          }
+          this.getDownloadStatus()
+        } catch (ex) {
+          Util.handleException(ex)
+        } finally {
+          this.$store.commit('SET_LOADER', false)
         }
-        this.getDownloadStatus()
       },
 
+      // Fetches the download status and updates the progress dialog
       async getDownloadStatus() {
         if (!this.checkDownloadStatus) return
         this.downloadDialog = true
-        let downloadStatus = await window.rpc.systemManager.getDownloadStatus()
-        if (!this.checkDownloadStatus) return
+        try {
+          let downloadStatus = await window.rpc.systemManager.getDownloadStatus()
+          if (!this.checkDownloadStatus) return
 
-        downloadStatus =
-          `${this.$t('package')}: ${downloadStatus.downloadCurrentFileCount} / ${
-            downloadStatus.downloadTotalFileCount
-          }<br>` + `${this.$t('speed')}: ${downloadStatus.downloadCurrentFileRate}`
+          downloadStatus =
+            `${this.$t('package')}: ${downloadStatus.downloadCurrentFileCount} / ${
+              downloadStatus.downloadTotalFileCount
+            }<br>` + `${this.$t('speed')}: ${downloadStatus.downloadCurrentFileRate}`
 
-        // Calculate progress
-        let fileProgress = 0
-        if (downloadStatus.downloadCurrentFileProgress) {
-          fileProgress = parseFloat(downloadStatus.downloadCurrentFileProgress.replace('%', '')) / 100
-        }
+          // Calculate progress
+          let fileProgress = 0
+          if (downloadStatus.downloadCurrentFileProgress) {
+            fileProgress = parseFloat(downloadStatus.downloadCurrentFileProgress.replace('%', '')) / 100
+          }
 
-        let fileIndex = parseFloat(downloadStatus.downloadCurrentFileCount)
-        if (fileIndex > 0) fileIndex -= 1
+          let fileIndex = parseFloat(downloadStatus.downloadCurrentFileCount)
+          if (fileIndex > 0) fileIndex -= 1
 
-        const totalFiles = downloadStatus.downloadTotalFileCount || 1
+          const totalFiles = downloadStatus.downloadTotalFileCount || 1
 
-        const percent = (fileIndex + fileProgress) / totalFiles
+          const percent = (fileIndex + fileProgress) / totalFiles
 
-        // Match ExtJS logic (0.99 * percent)
-        this.downloadProgress = 0.99 * percent
+          this.downloadProgress = 0.99 * percent
 
-        if (percent < 1 && this.checkDownloadStatus) {
-          setTimeout(() => this.getDownloadStatus(), 500)
-        } else {
-          // completed
+          if (percent < 1 && this.checkDownloadStatus) {
+            setTimeout(() => this.getDownloadStatus(), 500)
+          } else {
+            // completed
+            this.downloadDialog = false
+          }
+        } catch (ex) {
+          Util.handleException(ex)
           this.downloadDialog = false
         }
       },
 
+      // Initiates the upgrade process, showing a dialog to the user
       async upgrade() {
         Util.ignoreExceptions = true
         this.ignoreUpgradeExceptions = true
@@ -268,35 +305,37 @@
         this.upgradeDialogTitle = this.$t('launching_message')
         this.showSpinner = true
 
-        await new Promise((resolve, reject) => {
-          window.rpc.systemManager.upgrade((res, err) => {
-            if (err) {
-              reject(err)
-              return
-            }
-            this.startProcessingUpgradePhase()
-            this.showSpinner = false
-            resolve(res)
+        try {
+          await new Promise((resolve, reject) => {
+            window.rpc.systemManager.upgrade((res, err) => {
+              if (err) {
+                reject(err)
+                return
+              }
+              this.startProcessingUpgradePhase()
+              this.showSpinner = false
+              resolve(res)
+            })
           })
-        })
+        } catch (ex) {
+          Util.handleException(ex)
+        }
       },
 
+      // Starts the processing phase of the upgrade, showing a message to the user
       startProcessingUpgradePhase() {
         this.upgradeDialogTitle = this.$t('upgrade_message')
         this.upgradeDialog = false
         this.showUpgradeFinalMessage()
       },
 
+      // Displays the final message after the upgrade is complete
       showUpgradeFinalMessage() {
         this.showSpinner = false
         this.showDialog = true
+        this.reloadOnClose = true
         this.title = this.$t('upgrade_in_progress')
         this.text = this.$t('upgrade_complete_message')
-      },
-
-      onClickOk() {
-        window.location.reload()
-        this.showDialog = false
       },
 
       /**
