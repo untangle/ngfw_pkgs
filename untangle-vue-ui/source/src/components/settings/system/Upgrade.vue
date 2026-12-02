@@ -111,26 +111,28 @@
 
       async checkUpgrades() {
         this.$store.commit('SET_LOADER', true)
-
-        this.isUpgradeAvailable = await new Promise((resolve, reject) =>
-          window.rpc.systemManager.upgradesAvailable((res, err) => (err ? reject(err) : resolve(res))),
-        ).finally(() => this.$store.commit('SET_LOADER', false))
-
-        if (this.isUpgradeAvailable) {
-          this.canUpgrade()
-        } else {
-          this.upgradeText = true
+        try {
+          this.isUpgradeAvailable = await new Promise((resolve, reject) =>
+            window.rpc.systemManager.upgradesAvailable((res, err) => (err ? reject(err) : resolve(res))),
+          )
+          if (this.isUpgradeAvailable) {
+            this.canUpgrade()
+          } else {
+            this.upgradeText = true
+          }
+        } catch (ex) {
+          Util.handleException(ex)
+        } finally {
+          this.$store.commit('SET_LOADER', false)
         }
-        this.$store.commit('SET_LOADER', false)
       },
 
       async canUpgrade() {
+        this.$store.commit('SET_LOADER', true)
         try {
-          this.$store.commit('SET_LOADER', true)
           const result = await new Promise((resolve, reject) =>
             window.rpc.systemManager.canUpgrade((res, err) => (err ? reject(err) : resolve(res))),
-          ).finally(() => this.$store.commit('SET_LOADER', false))
-
+          )
           this.showUpgradeIssues = false
           this.showUpgradeButton = false
           const issues = result?.set || {}
@@ -146,6 +148,8 @@
           }
         } catch (ex) {
           Util.handleException(ex)
+        } finally {
+          this.$store.commit('SET_LOADER', false)
         }
       },
 
@@ -186,14 +190,20 @@
 
       async onUpgradeNowClick() {
         this.$store.commit('SET_LOADER', true)
-        const diskHealthStatus = await new Promise((resolve, reject) =>
-          window.rpc.systemManager.checkDiskHealth((res, err) => (err ? reject(err) : resolve(res))),
-        ).finally(() => this.$store.commit('SET_LOADER', false))
-        if (diskHealthStatus.includes("'fail'")) {
-          this.diskHealthMessage = this.$t('disk_health_message')
-          this.diskHealthDialog = true
-        } else {
-          this.downloadUpgrades()
+        try {
+          const diskHealthStatus = await new Promise((resolve, reject) =>
+            window.rpc.systemManager.checkDiskHealth((res, err) => (err ? reject(err) : resolve(res))),
+          )
+          if (diskHealthStatus.includes("'fail'")) {
+            this.diskHealthMessage = this.$t('disk_health_message')
+            this.diskHealthDialog = true
+          } else {
+            this.downloadUpgrades()
+          }
+        } catch (ex) {
+          Util.handleException(ex)
+        } finally {
+          this.$store.commit('SET_LOADER', false)
         }
       },
 
@@ -216,53 +226,63 @@
         this.checkDownloadStatus = true
 
         this.$store.commit('SET_LOADER', true)
-        const downloadUpgrades = await new Promise((resolve, reject) =>
-          window.rpc.systemManager.downloadUpgrades((res, err) => (err ? reject(err) : resolve(res))),
-        ).finally(() => this.$store.commit('SET_LOADER', false))
-        this.checkDownloadStatus = false
-
-        if (downloadUpgrades) {
-          this.upgrade()
-        } else {
-          this.showDialog = true
-          this.title = this.$t('warning')
-          this.text = this.$t('downloading_failed')
-          this.setSkipDiskCheckFlag(false)
+        try {
+          const downloadUpgrades = await new Promise((resolve, reject) =>
+            window.rpc.systemManager.downloadUpgrades((res, err) => (err ? reject(err) : resolve(res))),
+          )
+          this.checkDownloadStatus = false
+          if (downloadUpgrades) {
+            this.upgrade()
+          } else {
+            this.showDialog = true
+            this.title = this.$t('warning')
+            this.text = this.$t('downloading_failed')
+            this.setSkipDiskCheckFlag(false)
+          }
+          this.getDownloadStatus()
+        } catch (ex) {
+          Util.handleException(ex)
+        } finally {
+          this.$store.commit('SET_LOADER', false)
         }
-        this.getDownloadStatus()
       },
 
       async getDownloadStatus() {
         if (!this.checkDownloadStatus) return
         this.downloadDialog = true
-        let downloadStatus = await window.rpc.systemManager.getDownloadStatus()
-        if (!this.checkDownloadStatus) return
+        try {
+          let downloadStatus = await window.rpc.systemManager.getDownloadStatus()
+          if (!this.checkDownloadStatus) return
 
-        downloadStatus =
-          `${this.$t('package')}: ${downloadStatus.downloadCurrentFileCount} / ${
-            downloadStatus.downloadTotalFileCount
-          }<br>` + `${this.$t('speed')}: ${downloadStatus.downloadCurrentFileRate}`
+          downloadStatus =
+            `${this.$t('package')}: ${downloadStatus.downloadCurrentFileCount} / ${
+              downloadStatus.downloadTotalFileCount
+            }<br>` + `${this.$t('speed')}: ${downloadStatus.downloadCurrentFileRate}`
 
-        // Calculate progress
-        let fileProgress = 0
-        if (downloadStatus.downloadCurrentFileProgress) {
-          fileProgress = parseFloat(downloadStatus.downloadCurrentFileProgress.replace('%', '')) / 100
-        }
+          // Calculate progress
+          let fileProgress = 0
+          if (downloadStatus.downloadCurrentFileProgress) {
+            fileProgress = parseFloat(downloadStatus.downloadCurrentFileProgress.replace('%', '')) / 100
+          }
 
-        let fileIndex = parseFloat(downloadStatus.downloadCurrentFileCount)
-        if (fileIndex > 0) fileIndex -= 1
+          let fileIndex = parseFloat(downloadStatus.downloadCurrentFileCount)
+          if (fileIndex > 0) fileIndex -= 1
 
-        const totalFiles = downloadStatus.downloadTotalFileCount || 1
+          const totalFiles = downloadStatus.downloadTotalFileCount || 1
 
-        const percent = (fileIndex + fileProgress) / totalFiles
+          const percent = (fileIndex + fileProgress) / totalFiles
 
-        // Match ExtJS logic (0.99 * percent)
-        this.downloadProgress = 0.99 * percent
+          // Match ExtJS logic (0.99 * percent)
+          this.downloadProgress = 0.99 * percent
 
-        if (percent < 1 && this.checkDownloadStatus) {
-          setTimeout(() => this.getDownloadStatus(), 500)
-        } else {
-          // completed
+          if (percent < 1 && this.checkDownloadStatus) {
+            setTimeout(() => this.getDownloadStatus(), 500)
+          } else {
+            // completed
+            this.downloadDialog = false
+          }
+        } catch (ex) {
+          Util.handleException(ex)
           this.downloadDialog = false
         }
       },
@@ -275,17 +295,21 @@
         this.upgradeDialogTitle = this.$t('launching_message')
         this.showSpinner = true
 
-        await new Promise((resolve, reject) => {
-          window.rpc.systemManager.upgrade((res, err) => {
-            if (err) {
-              reject(err)
-              return
-            }
-            this.startProcessingUpgradePhase()
-            this.showSpinner = false
-            resolve(res)
+        try {
+          await new Promise((resolve, reject) => {
+            window.rpc.systemManager.upgrade((res, err) => {
+              if (err) {
+                reject(err)
+                return
+              }
+              this.startProcessingUpgradePhase()
+              this.showSpinner = false
+              resolve(res)
+            })
           })
-        })
+        } catch (ex) {
+          Util.handleException(ex)
+        }
       },
 
       startProcessingUpgradePhase() {
