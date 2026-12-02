@@ -272,7 +272,6 @@
 
           const percent = (fileIndex + fileProgress) / totalFiles
 
-          // Match ExtJS logic (0.99 * percent)
           this.downloadProgress = 0.99 * percent
 
           if (percent < 1 && this.checkDownloadStatus) {
