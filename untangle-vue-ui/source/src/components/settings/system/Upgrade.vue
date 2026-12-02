@@ -101,6 +101,7 @@
     },
 
     methods: {
+      // Closes the warning dialog and reloads the page after the upgrade is complete if the reloadOnClose flag is set
       closeWarning() {
         this.showDialog = false
         if (this.reloadOnClose) {
@@ -109,6 +110,7 @@
         }
       },
 
+      // Checks for available upgrades and updates the UI accordingly
       async checkUpgrades() {
         this.$store.commit('SET_LOADER', true)
         try {
@@ -127,6 +129,7 @@
         }
       },
 
+      // On upgrade button click, checks if the system can upgrade and handles any issues
       async canUpgrade() {
         this.$store.commit('SET_LOADER', true)
         try {
@@ -153,6 +156,7 @@
         }
       },
 
+      // Formats the issue message based on the provided issue keys, returning a string with the appropriate messages for each issue
       formatIssueMessage(issueKeys) {
         let msg = `${this.$t('upgrades_are_ready_but_unable_to_install')}<br/>`
         issueKeys.forEach(issue => {
@@ -188,6 +192,7 @@
         store.commit('SET_LOADER', false)
       },
 
+      // Initiates the upgrade process, checking disk health before proceeding
       async onUpgradeNowClick() {
         this.$store.commit('SET_LOADER', true)
         try {
@@ -207,20 +212,24 @@
         }
       },
 
+      // Proceeds with the upgrade despite disk health issues, setting a flag to skip the disk check and initiating the download of upgrades
       proceedWithDiskIssue() {
         this.diskHealthDialog = false
         this.setSkipDiskCheckFlag(true)
         this.downloadUpgrades()
       },
 
+      // Cancels the disk health warning dialog without proceeding with the upgrade
       cancelDiskIssue() {
         this.diskHealthDialog = false
       },
 
+      // Sets the skip disk check flag in the system manager
       setSkipDiskCheckFlag(skipDiskCheck) {
         window.rpc.systemManager.setSkipDiskCheck(skipDiskCheck)
       },
 
+      // Initiates the download of upgrades and handles the download status
       async downloadUpgrades() {
         this.downloadText = this.$t('downloading_upgrade')
         this.checkDownloadStatus = true
@@ -247,6 +256,7 @@
         }
       },
 
+      // Fetches the download status and updates the progress dialog
       async getDownloadStatus() {
         if (!this.checkDownloadStatus) return
         this.downloadDialog = true
@@ -286,6 +296,7 @@
         }
       },
 
+      // Initiates the upgrade process, showing a dialog to the user
       async upgrade() {
         Util.ignoreExceptions = true
         this.ignoreUpgradeExceptions = true
@@ -311,12 +322,14 @@
         }
       },
 
+      // Starts the processing phase of the upgrade, showing a message to the user
       startProcessingUpgradePhase() {
         this.upgradeDialogTitle = this.$t('upgrade_message')
         this.upgradeDialog = false
         this.showUpgradeFinalMessage()
       },
 
+      // Displays the final message after the upgrade is complete
       showUpgradeFinalMessage() {
         this.showSpinner = false
         this.showDialog = true
