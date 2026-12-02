@@ -88,6 +88,7 @@
       title: '',
       text: '',
       showDialog: false,
+      reloadOnClose: false,
     }),
 
     computed: {
@@ -102,6 +103,10 @@
     methods: {
       closeWarning() {
         this.showDialog = false
+        if (this.reloadOnClose) {
+          this.reloadOnClose = false
+          window.location.reload()
+        }
       },
 
       async checkUpgrades() {
@@ -292,13 +297,9 @@
       showUpgradeFinalMessage() {
         this.showSpinner = false
         this.showDialog = true
+        this.reloadOnClose = true
         this.title = this.$t('upgrade_in_progress')
         this.text = this.$t('upgrade_complete_message')
-      },
-
-      onClickOk() {
-        window.location.reload()
-        this.showDialog = false
       },
 
       /**
