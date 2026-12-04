@@ -4,6 +4,13 @@
   "scripts": {
     "test": "playwright test",
     "test:interfaces": "playwright test --project=interfaces",
+    "test:reports": "playwright test --project=reports --project=reports-data-validation --project=reports-validation",
+    "test:reports-smoke": "playwright test --project=reports",
+    "test:reports-data-validation": "playwright test --project=reports-data-validation",
+    "test:reports-validation": "playwright test --project=reports-validation",
+    "test:reports-crud": "playwright test --project=reports-crud",
+    "test:reports-context": "playwright test --project=reports-context",
+    "test:reports-all": "playwright test --project=reports --project=reports-data-validation --project=reports-validation --project=reports-crud",
     "test:interfaces-crud": "playwright test --project=interfaces-crud"
   },
   "devDependencies": {
