@@ -147,6 +147,7 @@
       selectedReportSupported() {
         return this.supportedReportIds.includes(this.selectedReportId)
       },
+      // Check if the selected report widget already exists in the dashboard.
       widgetAlreadyExists() {
         return !!this.selectedReport && this.existingEntryIds.includes(this.selectedReport.uniqueId)
       },

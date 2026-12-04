@@ -504,10 +504,15 @@
         return `dashboard-widget-${this.managerWidgetKeySequence}`
       },
 
+      // Generate a unique item ID for a new widget. This method creates a random 6-digit number and prefixes it with 'widget-' to ensure that each widget has a distinct identifier.
+      // The generated ID is used when adding new widgets to the dashboard settings manager.
       generateWidgetItemId() {
         return 'widget-' + (Math.floor(Math.random() * 900000) + 100000)
       },
 
+      // Prepare the widgets for the dashboard settings manager.
+      // This method takes an array of widgets and clones each widget, generating a new item ID and removing the original item ID.
+      // It also extracts the refresh interval and timeframe properties from each widget and returns a new array of prepared widgets with the necessary properties for the manager.
       prepareManagerWidgets(widgets) {
         return (Array.isArray(widgets) ? widgets : []).map(widget => {
           const cloned = cloneDeep(widget)
@@ -664,6 +669,7 @@
         }
       },
 
+      // Export the current widget settings to a JSON file.
       async exportWidgets() {
         try {
           const companyName = await this.$store.dispatch('apps/getCompanyName')
