@@ -128,7 +128,7 @@
         :supported-report-ids="supportedReportIds"
         :initial-report-id="supportedReportIds[0]"
         :build-report-view="buildReportViewForWidget"
-        :dashboard-since-ms="dashboardSinceMs"
+        :timeframe="currentTimeframe"
         :existing-entry-ids="
           managerWidgets
             .filter(w => !w.markedForDelete)
@@ -371,10 +371,9 @@
           )
           .map(report => report.uniqueId)
       },
-      // The dashboardSinceMs computed property calculates the time range in milliseconds based on the selected "since" option.
-      dashboardSinceMs() {
-        const option = this.sinceOptions.find(o => o.text === this.since)
-        return (option ? option.value : 1) * 3600000
+      currentTimeframe() {
+        const savedTf = Number(this.dashboardSettings?.timeframe)
+        return savedTf >= 1 ? savedTf : 1
       },
     },
     watch: {
@@ -692,9 +691,8 @@
       // Set the "since" option based on the current dashboard settings. This method retrieves the timeframe value from the dashboardSettings and finds the corresponding option in the sinceOptions array. If a matching option is found, it updates the since data property with the text of that option. If no matching option is found, it defaults to the first option in the sinceOptions array. The method does not return any value and is used to synchronize the displayed "since" label with the saved dashboard settings.
       setSinceFromSettings() {
         const savedTf = Number(this.dashboardSettings?.timeframe)
-        const timeframe = savedTf > 1 ? savedTf : 24
-        const option =
-          this.sinceOptions.find(item => item.value === timeframe) || this.sinceOptions[this.sinceOptions.length - 1]
+        const timeframe = savedTf >= 1 ? savedTf : 1
+        const option = this.sinceOptions.find(item => item.value === timeframe) || this.sinceOptions[0]
         this.since = option.text
       },
 
@@ -899,7 +897,7 @@
           props.report = widget ? this.getReport(widget) : null
           props.displayColumns = widget?.displayColumns ?? null
           const savedTf = Number(this.dashboardSettings?.timeframe)
-          props.timeframe = savedTf > 1 ? savedTf : 24
+          props.timeframe = savedTf >= 1 ? savedTf : 1
           props.size = widget?.size || 'MEDIUM'
         }
         return props

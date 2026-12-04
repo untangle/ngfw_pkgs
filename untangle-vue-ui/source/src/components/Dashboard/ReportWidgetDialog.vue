@@ -8,25 +8,17 @@
     @add-report-widget="addWidget"
   >
     <div class="report-widget-dialog">
-      <div v-if="!selectedReport" class="report-widget-dialog__report-list">
-        <reports-nav
-          :view-id="highlightedReportId"
-          :categories="categories"
-          menu-content-class="dashboard-report-selector-menu"
-          class="report-widget-dialog__reports-nav"
-          @view-report="selectReportById"
-        />
-      </div>
+      <reports-nav
+        :view-id="highlightedReportId"
+        :categories="categories"
+        menu-content-class="dashboard-report-selector-menu"
+        class="report-widget-dialog__selector"
+        @view-report="selectReportById"
+      />
 
-      <div v-else class="report-widget-dialog__preview">
-        <div class="report-widget-dialog__back">
-          <v-btn text small @click="clearReportSelection">
-            <v-icon small class="mr-1">mdi-arrow-left</v-icon>
-            {{ $t('back') }}
-          </v-btn>
-        </div>
+      <div v-if="selectedReport" class="report-widget-dialog__preview">
         <div class="report-widget-dialog__chart">
-          <preview-report :view="previewView" @fetch-data="$emit('fetch-data', $event)" />
+          <preview-report :key="selectedReportId" :view="previewView" @fetch-data="$emit('fetch-data', $event)" />
         </div>
         <div v-if="widgetAlreadyExists" class="report-widget-dialog__exists-warning">
           <v-icon small color="info" class="mr-1">mdi-information</v-icon>
@@ -61,6 +53,7 @@
               :items="displayColumnOptions"
               item-text="text"
               item-value="value"
+              :return-object="false"
               multiple
               chips
               small-chips
@@ -98,7 +91,7 @@
         $conditionValueOptions: () => ({}),
         $enableExportCsv: () => false,
         $timeRange: () => this.previewTimeRange,
-        $isPreview: () => false,
+        $isPreview: () => true,
         $isPreviewMaximized: () => false,
         $boxSettings: null,
         $applianceUid: () => null,
@@ -119,9 +112,11 @@
       initialReportId: { type: String, default: '' },
       buildReportView: { type: Function, default: null },
       existingEntryIds: { type: Array, default: () => [] },
-      dashboardSinceMs: { type: Number, default: null },
+      timeframe: { type: Number, default: 1 },
     },
     data() {
+      const offset = this.$store.state.config.serverClockOffsetMs || 0
+      const previewHours = this.timeframe || 1
       return {
         highlightedReportId: null,
         selectedReportId: null,
@@ -129,7 +124,7 @@
         refreshIntervalSec: 60,
         displayColumns: null,
         useDefaultColumns: true,
-        previewTimeRange: { period: [Date.now() - (this.dashboardSinceMs || 86400000), null] },
+        previewTimeRange: { period: [Date.now() + offset - previewHours * 3600000, null] },
         refreshOptions: [
           { value: 10, text: '10 seconds' },
           { value: 30, text: '30 seconds' },
@@ -155,7 +150,7 @@
         return this.selectedReport?.type === 'EVENT_LIST'
       },
       displayColumnOptions() {
-        if (!this.isEventReport || !this.widgetAlreadyExists) return []
+        if (!this.isEventReport) return []
         const fields = tableFields[this.selectedReport?.table] || []
         return fields.map(value => ({ value, text: this.$t(value) }))
       },
@@ -164,8 +159,8 @@
           return null
         }
         const report =
-          this.isEventReport && !this.useDefaultColumns && this.displayColumns?.length
-            ? { ...this.selectedReport, defaultColumns: this.displayColumns }
+          this.isEventReport && !this.useDefaultColumns
+            ? { ...this.selectedReport, defaultColumns: this.displayColumns || [] }
             : this.selectedReport
         return this.buildReportView(report)
       },
@@ -200,17 +195,23 @@
         this.refreshIntervalSec = 60
         this.displayColumns = null
         this.useDefaultColumns = true
-        this.previewTimeRange = { period: [Date.now() - (this.dashboardSinceMs || 86400000), null] }
+        const offset = this.$store.state.config.serverClockOffsetMs || 0
+        const previewHours = this.timeframe || 1
+        this.previewTimeRange = { period: [Date.now() + offset - previewHours * 3600000, null] }
       },
       selectReport(report) {
+        const offset = this.$store.state.config.serverClockOffsetMs || 0
+        const previewHours = this.timeframe || 1
+        this.previewTimeRange = { period: [Date.now() + offset - previewHours * 3600000, null] }
         this.highlightedReportId = report.id
         this.selectedReportId = report.id
         this.enabled = true
         this.refreshIntervalSec = 60
-        // EVENT_LIST reports with defaultColumns start unchecked
-        if (this.selectedReport?.type === 'EVENT_LIST' && this.selectedReport?.defaultColumns) {
+        if (this.selectedReport?.type === 'EVENT_LIST' && this.selectedReport.defaultColumns != null) {
           this.useDefaultColumns = false
-          this.displayColumns = []
+          this.displayColumns = Array.isArray(this.selectedReport.defaultColumns)
+            ? [...this.selectedReport.defaultColumns]
+            : []
         } else {
           this.useDefaultColumns = true
           this.displayColumns = null
@@ -227,7 +228,10 @@
       },
       updateDefaultColumns(value) {
         this.useDefaultColumns = value
-        this.displayColumns = value ? null : []
+        const defaultColumns = Array.isArray(this.selectedReport?.defaultColumns)
+          ? [...this.selectedReport.defaultColumns]
+          : []
+        this.displayColumns = value ? null : defaultColumns
       },
       addWidget() {
         if (!this.selectedReport || !this.selectedReportSupported) {
@@ -237,12 +241,7 @@
           report: this.selectedReport,
           enabled: this.enabled,
           refreshIntervalSec: this.refreshIntervalSec,
-          displayColumns:
-            this.isEventReport && !this.useDefaultColumns
-              ? this.displayColumns?.length
-                ? this.displayColumns
-                : this.selectedReport?.defaultColumns || []
-              : null,
+          displayColumns: this.isEventReport && !this.useDefaultColumns ? [...(this.displayColumns || [])] : null,
         })
       },
     },
@@ -251,20 +250,14 @@
 <style lang="scss" scoped>
   .report-widget-dialog {
     display: flex;
+    flex-direction: column;
     height: 690px;
     max-height: calc(100vh - 170px);
     gap: 16px;
-    overflow: auto;
+    overflow: hidden;
   }
-  .report-widget-dialog__report-list {
-    height: 100%;
-    max-height: 100%;
-    min-width: 0;
-    flex: 1;
-    overflow-y: auto;
-  }
-  .report-widget-dialog__reports-nav {
-    padding: 8px;
+  .report-widget-dialog__selector {
+    flex: 0 0 auto;
   }
   .report-widget-dialog__exists-warning {
     display: flex;
@@ -286,12 +279,14 @@
     min-height: 0;
     min-width: 0;
     flex: 1;
+    height: 0;
     flex-direction: column;
-    overflow-y: hidden;
+    overflow-y: auto;
   }
   .report-widget-dialog__chart {
+    height: 390px;
     min-height: 390px;
-    flex: 1;
+    flex: 0 0 auto;
     ::v-deep .v-card__title .v-btn:has(.mdi-refresh),
     ::v-deep .v-card__title .v-btn:has(.mdi-eye-off-outline),
     ::v-deep .v-card__title .v-btn:has(.mdi-eye-outline) {
@@ -318,13 +313,8 @@
     align-items: center;
     min-height: 32px;
   }
-  .report-widget-dialog__back {
-    display: flex;
-    justify-content: flex-start;
-  }
 </style>
 <style lang="scss">
-  // Keep the dashboard report selector width stable regardless of report names/descriptions.
   .dashboard-report-selector-menu {
     width: 860px !important;
     max-width: calc(100vw - 32px);

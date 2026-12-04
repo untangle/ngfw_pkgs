@@ -7,6 +7,12 @@ import Util from '@/util/setupUtil'
 
 const highchartsTimezoneInitialized = { done: false }
 
+// Maps certain column names to a default seriesRenderer when none is specified in the report definition.
+const IMPLICIT_COLUMN_RENDERER = {
+  server_intf: 'interface',
+  client_intf: 'interface',
+}
+
 export default {
   provide() {
     return {
@@ -248,11 +254,12 @@ export default {
             resolve(arr)
           } else if (backendData.slices) {
             let slices = backendData.slices
+            const sliceRenderer = entry.seriesRenderer || IMPLICIT_COLUMN_RENDERER[entry.pieGroupColumn]
 
-            if (entry.seriesRenderer) {
+            if (sliceRenderer) {
               slices = slices.map(s => ({
                 ...s,
-                name: this.resolveSeriesLabel(s.name, entry.seriesRenderer),
+                name: this.resolveSeriesLabel(s.name, sliceRenderer),
               }))
             }
 
