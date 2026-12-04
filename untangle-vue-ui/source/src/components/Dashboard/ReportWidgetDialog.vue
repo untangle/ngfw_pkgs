@@ -119,24 +119,27 @@
       initialReportId: { type: String, default: '' },
       buildReportView: { type: Function, default: null },
       existingEntryIds: { type: Array, default: () => [] },
+      dashboardSinceMs: { type: Number, default: null },
     },
-    data: () => ({
-      highlightedReportId: null,
-      selectedReportId: null,
-      enabled: true,
-      refreshIntervalSec: 60,
-      displayColumns: null,
-      useDefaultColumns: true,
-      previewTimeRange: { period: [Date.now() - 3600000, null] },
-      refreshOptions: [
-        { value: 10, text: '10 seconds' },
-        { value: 30, text: '30 seconds' },
-        { value: 60, text: '1 minute' },
-        { value: 120, text: '2 minutes' },
-        { value: 300, text: '5 minutes' },
-        { value: 0, text: 'never' },
-      ],
-    }),
+    data() {
+      return {
+        highlightedReportId: null,
+        selectedReportId: null,
+        enabled: true,
+        refreshIntervalSec: 60,
+        displayColumns: null,
+        useDefaultColumns: true,
+        previewTimeRange: { period: [Date.now() - (this.dashboardSinceMs || 86400000), null] },
+        refreshOptions: [
+          { value: 10, text: '10 seconds' },
+          { value: 30, text: '30 seconds' },
+          { value: 60, text: '1 minute' },
+          { value: 120, text: '2 minutes' },
+          { value: 300, text: '5 minutes' },
+          { value: 0, text: 'never' },
+        ],
+      }
+    },
     computed: {
       selectedReport() {
         return this.reports.find(report => report.uniqueId === this.selectedReportId) || null
@@ -151,7 +154,7 @@
         return this.selectedReport?.type === 'EVENT_LIST'
       },
       displayColumnOptions() {
-        if (!this.isEventReport) return []
+        if (!this.isEventReport || !this.widgetAlreadyExists) return []
         const fields = tableFields[this.selectedReport?.table] || []
         return fields.map(value => ({ value, text: this.$t(value) }))
       },
@@ -196,20 +199,20 @@
         this.refreshIntervalSec = 60
         this.displayColumns = null
         this.useDefaultColumns = true
-        this.previewTimeRange = { period: [Date.now() - 3600000, null] }
+        this.previewTimeRange = { period: [Date.now() - (this.dashboardSinceMs || 86400000), null] }
       },
       selectReport(report) {
         this.highlightedReportId = report.id
         this.selectedReportId = report.id
         this.enabled = true
         this.refreshIntervalSec = 60
-        const selectedReport = this.reports.find(item => item.uniqueId === report.id) || report
-        if (this.isEventReport) {
-          this.displayColumns = []
+        // EVENT_LIST reports with defaultColumns start unchecked
+        if (this.selectedReport?.type === 'EVENT_LIST' && this.selectedReport?.defaultColumns) {
           this.useDefaultColumns = false
+          this.displayColumns = []
         } else {
-          this.displayColumns = selectedReport.defaultColumns != null ? [...selectedReport.defaultColumns] : null
           this.useDefaultColumns = true
+          this.displayColumns = null
         }
       },
       selectReportById(reportId) {
@@ -233,7 +236,12 @@
           report: this.selectedReport,
           enabled: this.enabled,
           refreshIntervalSec: this.refreshIntervalSec,
-          displayColumns: this.isEventReport && !this.useDefaultColumns ? this.displayColumns || [] : null,
+          displayColumns:
+            this.isEventReport && !this.useDefaultColumns
+              ? this.displayColumns?.length
+                ? this.displayColumns
+                : this.selectedReport?.defaultColumns || []
+              : null,
         })
       },
     },

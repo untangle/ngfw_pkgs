@@ -128,6 +128,7 @@
         :supported-report-ids="supportedReportIds"
         :initial-report-id="supportedReportIds[0]"
         :build-report-view="buildReportViewForWidget"
+        :dashboard-since-ms="dashboardSinceMs"
         :existing-entry-ids="
           managerWidgets
             .filter(w => !w.markedForDelete)
@@ -369,6 +370,10 @@
             ['TIME_GRAPH', 'TIME_GRAPH_DYNAMIC', 'PIE_GRAPH', 'TEXT', 'EVENT_LIST'].includes(report.type),
           )
           .map(report => report.uniqueId)
+      },
+      dashboardSinceMs() {
+        const option = this.sinceOptions.find(o => o.text === this.since)
+        return (option ? option.value : 1) * 3600000
       },
     },
     watch: {
