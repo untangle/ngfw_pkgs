@@ -179,6 +179,7 @@
         this.previewTimeRange = {
           period: [Date.now() + offset - value * 3600000, null],
         }
+        this.refreshTick += 1
       },
     },
     async created() {

@@ -79,7 +79,9 @@
               :class="{ 'dashboard-manager__widget--marked-for-delete': widget.markedForDelete }"
             >
               <v-list-item-action v-if="reorderingWidgets" class="my-0 dashboard-manager__order-cell">
-                <v-icon small class="dashboard-manager__drag-handle">mdi-drag-horizontal</v-icon>
+                <span class="dashboard-manager__drag-handle">
+                  <v-icon small>mdi-drag-horizontal</v-icon>
+                </span>
               </v-list-item-action>
               <v-list-item-action class="my-0">
                 <v-checkbox
@@ -126,10 +128,45 @@
         :supported-report-ids="supportedReportIds"
         :initial-report-id="supportedReportIds[0]"
         :build-report-view="buildReportViewForWidget"
+        :timeframe="currentTimeframe"
+        :existing-entry-ids="
+          managerWidgets
+            .filter(w => !w.markedForDelete)
+            .map(w => w.entryId)
+            .filter(Boolean)
+        "
         @add="addReportWidget"
         @close="closeReportWidgetDialog"
         @fetch-data="onFetchData"
       />
+
+      <v-dialog v-if="importDialogVisible" v-model="importDialogVisible" :transition="false" persistent width="600">
+        <v-card outlined>
+          <v-card-title class="text-h5 font-weight-regular">
+            {{ $t('import') }} Widgets
+            <v-spacer />
+            <v-btn icon color="grey" @click="importDialogVisible = false">
+              <v-icon>mdi-close</v-icon>
+            </v-btn>
+          </v-card-title>
+          <v-card-text class="pt-4">
+            <dashboard-import-dialog
+              ref="importDialogContent"
+              @import="processImportedWidgets"
+              @close="importDialogVisible = false"
+            />
+          </v-card-text>
+          <v-card-actions class="pa-6">
+            <v-spacer />
+            <u-btn :small="false" color="default" :min-width="80" @click="importDialogVisible = false">
+              {{ $t('cancel') }}
+            </u-btn>
+            <u-btn :small="false" :min-width="80" elevation="0" @click="$refs.importDialogContent.action()">
+              {{ $t('import') }}
+            </u-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
 
       <main class="dashboard-content">
         <div class="dashboard-toolbar">
@@ -292,8 +329,10 @@
         { text: 'last_12h', value: 12 },
         { text: 'last_24h', value: 24 },
       ],
+      // Controls the visibility of the dashboard settings manager, allowing users to edit dashboard settings when enabled.
       managerVisible: false,
       reportWidgetDialog: false,
+      importDialogVisible: false,
       managerSettings: null,
       managerWidgets: [],
       managerWidgetKeySequence: 0,
@@ -331,6 +370,10 @@
             ['TIME_GRAPH', 'TIME_GRAPH_DYNAMIC', 'PIE_GRAPH', 'TEXT', 'EVENT_LIST'].includes(report.type),
           )
           .map(report => report.uniqueId)
+      },
+      currentTimeframe() {
+        const savedTf = Number(this.dashboardSettings?.timeframe)
+        return savedTf >= 1 ? savedTf : 1
       },
     },
     watch: {
@@ -413,11 +456,11 @@
           }
 
           removeDashboardLayout()
-          this.managerVisible = false
-          this.managerSettings = null
-          this.managerWidgets = []
-          this.savedWidgetOrder = []
+          this.managerWidgets = this.managerWidgets.filter(w => !w.markedForDelete)
+          this.managerSettings = cloneDeep(this.dashboardSettings)
+          this.savedWidgetOrder = this.managerWidgets.map(w => w._dashboardKey)
           this.reorderingWidgets = false
+          this.$vuntangle.toast.add(this.$t('saved_successfully', [this.$t('dashboard')]))
           this.setLayout()
         } finally {
           this.savingSettings = false
@@ -428,7 +471,7 @@
       resetDashboard() {
         this.$vuntangle.confirm.show({
           title: this.$t('warning'),
-          message: this.$t('reset_to_defaults') + '?',
+          message: this.$t('dashboard_reset_warning'),
           confirmLabel: this.$t('yes'),
           cancelLabel: this.$t('no'),
           action: async resolve => {
@@ -460,12 +503,29 @@
         return `dashboard-widget-${this.managerWidgetKeySequence}`
       },
 
-      // Prepare the manager widgets for editing by cloning the provided widgets and assigning a unique dashboard key to each widget. This method ensures that the managerWidgets array contains independent copies of the original widgets, allowing for safe modifications without affecting the original settings. The method takes an array of widgets as input and returns a new array of cloned widgets with unique keys.
+      // Generate a unique item ID for a new widget. This method creates a random 6-digit number and prefixes it with 'widget-' to ensure that each widget has a distinct identifier.
+      // The generated ID is used when adding new widgets to the dashboard settings manager.
+      generateWidgetItemId() {
+        return 'widget-' + (Math.floor(Math.random() * 900000) + 100000)
+      },
+
+      // Prepare the widgets for the dashboard settings manager.
+      // This method takes an array of widgets and clones each widget, generating a new item ID and removing the original item ID.
+      // It also extracts the refresh interval and timeframe properties from each widget and returns a new array of prepared widgets with the necessary properties for the manager.
       prepareManagerWidgets(widgets) {
-        return (Array.isArray(widgets) ? widgets : []).map(widget => ({
-          ...cloneDeep(widget),
-          _dashboardKey: this.createManagerWidgetKey(),
-        }))
+        return (Array.isArray(widgets) ? widgets : []).map(widget => {
+          const cloned = cloneDeep(widget)
+          const itemId = cloned.itemId || this.generateWidgetItemId()
+          delete cloned.itemId
+          const { refreshIntervalSec, timeframe, ...rest } = cloned
+          return {
+            _dashboardKey: this.createManagerWidgetKey(),
+            refreshIntervalSec,
+            timeframe,
+            itemId,
+            ...rest,
+          }
+        })
       },
 
       isSaveSuccessful(result) {
@@ -481,14 +541,15 @@
       async addCommonWidget(type) {
         const widget = {
           _dashboardKey: this.createManagerWidgetKey(),
+          refreshIntervalSec: null,
+          timeframe: null,
+          itemId: this.generateWidgetItemId(),
           displayColumns: null,
+          size: 'MEDIUM',
+          javaClass: 'com.untangle.uvm.DashboardWidgetSettings',
+          type,
           enabled: true,
           entryId: null,
-          javaClass: 'com.untangle.uvm.DashboardWidgetSettings',
-          refreshIntervalSec: null,
-          size: 'MEDIUM',
-          timeframe: null,
-          type,
         }
         this.managerWidgets.push(widget)
 
@@ -559,14 +620,20 @@
 
         const widget = {
           _dashboardKey: this.createManagerWidgetKey(),
-          displayColumns: displayColumns == null ? null : [...displayColumns],
+          refreshIntervalSec,
+          timeframe: '',
+          itemId: this.generateWidgetItemId(),
+          displayColumns:
+            displayColumns != null
+              ? [...displayColumns]
+              : report.defaultColumns != null
+              ? [...report.defaultColumns]
+              : null,
+          size: 'MEDIUM',
+          javaClass: 'com.untangle.uvm.DashboardWidgetSettings',
+          type: 'ReportEntry',
           enabled,
           entryId: report.uniqueId,
-          javaClass: 'com.untangle.uvm.DashboardWidgetSettings',
-          refreshIntervalSec,
-          size: 'MEDIUM',
-          timeframe: null,
-          type: 'ReportEntry',
         }
 
         this.closeReportWidgetDialog()
@@ -581,15 +648,8 @@
         }
       },
 
-      // Open the import dialog for importing widgets. This method uses the $vuntangle.dialog service to display a dialog with the title "Import Widgets" and the DashboardImportDialog component. The dialog has a width of 600 pixels and an action label for importing. It also listens for the "import" event emitted by the dialog component, which triggers the processImportedWidgets method to handle the imported data. The method does not return any value and is used to initiate the widget import process within the dashboard component.
       openImportDialog() {
-        this.$vuntangle.dialog.show({
-          title: 'Import Widgets',
-          component: DashboardImportDialog,
-          width: 600,
-          actionLabel: this.$vuntangle.$t('import'),
-          componentEvents: { import: data => this.processImportedWidgets(data) },
-        })
+        this.importDialogVisible = true
       },
 
       // Process the imported widgets data. This method takes the imported data as input and uses the $vuntangle.util.processImportedSettings utility function to validate and process the settings. It compares the imported settings with the current managerWidgets, cleaning them as necessary. If the processing is successful and returns an array of imported widgets, it updates the managerWidgets with the new settings. If an error occurs during processing, it displays an error message using the $vuntangle.toast service. The method is asynchronous and returns a promise that resolves when the operation is complete.
@@ -608,12 +668,21 @@
         }
       },
 
-      exportWidgets() {
+      // Export the current widget settings to a JSON file.
+      async exportWidgets() {
         try {
-          this.$vuntangle.util.downloadJsonFile(
-            this.getWidgetSettings(),
-            this.$vuntangle.util.getExportFilename('Widgets'),
-          )
+          const companyName = await this.$store.dispatch('apps/getCompanyName')
+          const oemName = (companyName || '').trim().replace(/ /g, '_')
+          const version = (window.rpc?.version || '').replace(/\./g, '_')
+          const hostName = (window.rpc?.hostname || '').replace(/\./g, '_')
+          const d = new Date()
+          const pad = n => n.toString().padStart(2, '0')
+          const dateStr = [
+            `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`,
+            `${pad(d.getUTCHours())}-${pad(d.getUTCMinutes())}-${pad(d.getUTCSeconds())}`,
+          ].join('_')
+          const filename = `${oemName}-${version}-Widgets-${hostName}-${dateStr}.json`
+          this.$vuntangle.util.downloadJsonFile(this.getWidgetSettings(true), filename)
         } catch {
           this.$vuntangle.toast.add(this.$t('export_failed_try_again'), 'error')
         }
@@ -622,9 +691,8 @@
       // Set the "since" option based on the current dashboard settings. This method retrieves the timeframe value from the dashboardSettings and finds the corresponding option in the sinceOptions array. If a matching option is found, it updates the since data property with the text of that option. If no matching option is found, it defaults to the first option in the sinceOptions array. The method does not return any value and is used to synchronize the displayed "since" label with the saved dashboard settings.
       setSinceFromSettings() {
         const savedTf = Number(this.dashboardSettings?.timeframe)
-        const timeframe = savedTf > 1 ? savedTf : 24
-        const option =
-          this.sinceOptions.find(item => item.value === timeframe) || this.sinceOptions[this.sinceOptions.length - 1]
+        const timeframe = savedTf >= 1 ? savedTf : 1
+        const option = this.sinceOptions.find(item => item.value === timeframe) || this.sinceOptions[0]
         this.since = option.text
       },
 
@@ -829,7 +897,7 @@
           props.report = widget ? this.getReport(widget) : null
           props.displayColumns = widget?.displayColumns ?? null
           const savedTf = Number(this.dashboardSettings?.timeframe)
-          props.timeframe = savedTf > 1 ? savedTf : 24
+          props.timeframe = savedTf >= 1 ? savedTf : 1
           props.size = widget?.size || 'MEDIUM'
         }
         return props
@@ -916,17 +984,27 @@
     padding-left: 4px;
   }
 
+  .dashboard-manager__list ::v-deep .dashboard-manager__widget--marked-for-delete {
+    background-color: rgba(0, 0, 0, 0.04);
+  }
+
+  .dashboard-manager__list ::v-deep .dashboard-manager__widget--marked-for-delete .v-list-item__title,
+  .dashboard-manager__list ::v-deep .dashboard-manager__widget--marked-for-delete .v-list-item__subtitle {
+    color: #9e9e9e;
+  }
+
   .dashboard-manager__order-cell {
-    flex: 0 0 20px;
-    width: 20px;
-    min-width: 30px;
-    max-width: 10px;
+    flex: 0 0 24px;
+    min-width: 24px;
+    max-width: 24px;
     margin: 0 !important;
     padding: 0 !important;
     justify-content: center;
   }
 
   .dashboard-manager__drag-handle {
+    display: flex;
+    align-items: center;
     cursor: grab;
   }
 
