@@ -12,6 +12,13 @@
     "test:create-vlan-pppoe": "playwright test --project=create-vlan-pppoe",
     "test:create-vlan-qos": "playwright test --project=create-vlan-qos",
     "test:create-vlan-vrrp": "playwright test --project=create-vlan-vrrp",
+    "test:reports": "playwright test --project=reports --project=reports-data-validation --project=reports-validation",
+    "test:reports-smoke": "playwright test --project=reports",
+    "test:reports-data-validation": "playwright test --project=reports-data-validation",
+    "test:reports-validation": "playwright test --project=reports-validation",
+    "test:reports-crud": "playwright test --project=reports-crud",
+    "test:reports-context": "playwright test --project=reports-context",
+    "test:reports-all": "playwright test --project=reports --project=reports-data-validation --project=reports-validation --project=reports-crud",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

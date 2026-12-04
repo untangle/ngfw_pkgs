@@ -6,7 +6,6 @@ playwright/.auth/
 node_modules/
 
 # Test results
-test-results/
-
-# Playwright reports
+.env.ngfw.local
 playwright-report/
+test-results/
