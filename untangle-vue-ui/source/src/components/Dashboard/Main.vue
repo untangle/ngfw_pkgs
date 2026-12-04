@@ -371,6 +371,7 @@
           )
           .map(report => report.uniqueId)
       },
+      // The dashboardSinceMs computed property calculates the time range in milliseconds based on the selected "since" option.
       dashboardSinceMs() {
         const option = this.sinceOptions.find(o => o.text === this.since)
         return (option ? option.value : 1) * 3600000
