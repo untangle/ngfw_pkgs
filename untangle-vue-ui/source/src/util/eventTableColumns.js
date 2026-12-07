@@ -1058,7 +1058,12 @@ export function buildEventColumnDefs(
   webRuleMap = {},
 ) {
   const fields = tableFields[table] || []
-  const visible = new Set(defaultColumns || [])
+  // Build a Set of visible column names from entry.defaultColumns, which may be an array of strings or objects with a `value` property.
+  const visible = new Set(
+    (Array.isArray(defaultColumns) ? defaultColumns : [])
+      .map(column => (typeof column === 'string' ? column : column?.value))
+      .filter(column => typeof column === 'string'),
+  )
 
   // Build timestamp field meta with timezone-aware formatters
   const timestampMeta = {

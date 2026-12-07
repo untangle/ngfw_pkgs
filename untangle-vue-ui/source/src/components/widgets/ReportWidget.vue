@@ -54,6 +54,7 @@
   import reportsMixin from '../reports/reportsMixin'
   import { buildReportView as buildReportViewConfig } from '@/util/reportViews'
   import { urlEncode, tableContainsColumns } from '@/util/reports'
+  import util from '@/util/util'
   export default {
     components: { PreviewReport },
     mixins: [reportsMixin],
@@ -113,9 +114,7 @@
         refreshTimeout: null,
         menuOpen: false,
         localInterval: this.interval,
-        previewTimeRange: {
-          period: [Date.now() + (this.$store.state.config.serverClockOffsetMs || 0) - this.timeframe * 3600000, null],
-        },
+        previewTimeRange: util.buildPreviewTimeRange(this.timeframe, this.$store.state.config.serverClockOffsetMs),
         refreshOptions: [
           { text: '10 seconds', value: 10 },
           { text: '30 seconds', value: 30 },
@@ -175,10 +174,8 @@
         },
       },
       timeframe(value) {
-        const offset = this.$store.state.config.serverClockOffsetMs || 0
-        this.previewTimeRange = {
-          period: [Date.now() + offset - value * 3600000, null],
-        }
+        this.previewTimeRange = util.buildPreviewTimeRange(value, this.$store.state.config.serverClockOffsetMs)
+        this.refreshTick += 1
       },
     },
     async created() {

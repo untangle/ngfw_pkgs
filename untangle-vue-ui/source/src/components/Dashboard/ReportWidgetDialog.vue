@@ -8,25 +8,21 @@
     @add-report-widget="addWidget"
   >
     <div class="report-widget-dialog">
-      <div v-if="!selectedReport" class="report-widget-dialog__report-list">
-        <reports-nav
-          :view-id="highlightedReportId"
-          :categories="categories"
-          menu-content-class="dashboard-report-selector-menu"
-          class="report-widget-dialog__reports-nav"
-          @view-report="selectReportById"
-        />
-      </div>
+      <reports-nav
+        :view-id="highlightedReportId"
+        :categories="categories"
+        menu-content-class="dashboard-report-selector-menu"
+        class="report-widget-dialog__selector"
+        @view-report="selectReportById"
+      />
 
-      <div v-else class="report-widget-dialog__preview">
-        <div class="report-widget-dialog__back">
-          <v-btn text small @click="clearReportSelection">
-            <v-icon small class="mr-1">mdi-arrow-left</v-icon>
-            {{ $t('back') }}
-          </v-btn>
-        </div>
+      <div v-if="selectedReport" class="report-widget-dialog__preview">
         <div class="report-widget-dialog__chart">
-          <preview-report :view="previewView" @fetch-data="$emit('fetch-data', $event)" />
+          <preview-report :key="selectedReportId" :view="previewView" @fetch-data="$emit('fetch-data', $event)" />
+        </div>
+        <div v-if="widgetAlreadyExists" class="report-widget-dialog__exists-warning">
+          <v-icon small color="info" class="mr-1">mdi-information</v-icon>
+          {{ $t('this_report_widget_already_exists_in_dashboard') }}
         </div>
         <div class="report-widget-dialog__settings">
           <v-checkbox v-model="enabled" label="Enabled" dense hide-details class="mt-0" />
@@ -39,8 +35,8 @@
             hide-details
             class="mt-2"
           />
-          <div v-if="isEventReport" class="report-widget-dialog__columns mt-2">
-            <div class="report-widget-dialog__columns-header">
+          <div v-if="isEventReport || displayColumns !== null" class="report-widget-dialog__columns mt-2">
+            <div v-if="isEventReport" class="report-widget-dialog__columns-header">
               <strong>Columns:</strong>
               <v-checkbox
                 v-model="useDefaultColumns"
@@ -52,11 +48,12 @@
               />
             </div>
             <v-combobox
-              v-if="!useDefaultColumns"
+              v-if="displayColumns !== null"
               v-model="displayColumns"
               :items="displayColumnOptions"
               item-text="text"
               item-value="value"
+              :return-object="false"
               multiple
               chips
               small-chips
@@ -78,6 +75,7 @@
   import PreviewReport from '../../../node_modules/vuntangle/src/shared/Reports/components/PreviewReport.vue'
   import ReportsNav from '../../../node_modules/vuntangle/src/shared/Reports/components/ReportsNav.vue'
   import { tableFields } from '@/util/eventTableColumns'
+  import util from '@/util/util'
   export default {
     name: 'ReportWidgetDialog',
     components: { PreviewReport, ReportsNav, UDialog },
@@ -90,11 +88,11 @@
         $conditions: () => [],
         $conditionOperators: () => [],
         $conditionColumns: () => [],
-        $conditionFormatValue: () => (column, value) => value,
+        $conditionFormatValue: () => (_column, value) => value,
         $conditionValueOptions: () => ({}),
         $enableExportCsv: () => false,
         $timeRange: () => this.previewTimeRange,
-        $isPreview: () => false,
+        $isPreview: () => true,
         $isPreviewMaximized: () => false,
         $boxSettings: null,
         $applianceUid: () => null,
@@ -114,24 +112,28 @@
       supportedReportIds: { type: Array, default: () => [] },
       initialReportId: { type: String, default: '' },
       buildReportView: { type: Function, default: null },
+      existingEntryIds: { type: Array, default: () => [] },
+      timeframe: { type: Number, default: 1 },
     },
-    data: () => ({
-      highlightedReportId: null,
-      selectedReportId: null,
-      enabled: true,
-      refreshIntervalSec: 60,
-      displayColumns: null,
-      useDefaultColumns: true,
-      previewTimeRange: { period: [Date.now() - 3600000, null] },
-      refreshOptions: [
-        { value: 10, text: '10 seconds' },
-        { value: 30, text: '30 seconds' },
-        { value: 60, text: '1 minute' },
-        { value: 120, text: '2 minutes' },
-        { value: 300, text: '5 minutes' },
-        { value: 0, text: 'never' },
-      ],
-    }),
+    data() {
+      return {
+        highlightedReportId: null,
+        selectedReportId: null,
+        enabled: true,
+        refreshIntervalSec: 60,
+        displayColumns: null,
+        useDefaultColumns: true,
+        previewTimeRange: util.buildPreviewTimeRange(this.timeframe, this.$store.state.config.serverClockOffsetMs),
+        refreshOptions: [
+          { value: 10, text: '10 seconds' },
+          { value: 30, text: '30 seconds' },
+          { value: 60, text: '1 minute' },
+          { value: 120, text: '2 minutes' },
+          { value: 300, text: '5 minutes' },
+          { value: 0, text: 'never' },
+        ],
+      }
+    },
     computed: {
       selectedReport() {
         return this.reports.find(report => report.uniqueId === this.selectedReportId) || null
@@ -139,10 +141,15 @@
       selectedReportSupported() {
         return this.supportedReportIds.includes(this.selectedReportId)
       },
+      // Check if the selected report widget already exists in the dashboard.
+      widgetAlreadyExists() {
+        return !!this.selectedReport && this.existingEntryIds.includes(this.selectedReport.uniqueId)
+      },
       isEventReport() {
         return this.selectedReport?.type === 'EVENT_LIST'
       },
       displayColumnOptions() {
+        if (!this.isEventReport) return []
         const fields = tableFields[this.selectedReport?.table] || []
         return fields.map(value => ({ value, text: this.$t(value) }))
       },
@@ -187,16 +194,23 @@
         this.refreshIntervalSec = 60
         this.displayColumns = null
         this.useDefaultColumns = true
-        this.previewTimeRange = { period: [Date.now() - 3600000, null] }
+        this.previewTimeRange = util.buildPreviewTimeRange(this.timeframe, this.$store.state.config.serverClockOffsetMs)
       },
       selectReport(report) {
+        this.previewTimeRange = util.buildPreviewTimeRange(this.timeframe, this.$store.state.config.serverClockOffsetMs)
         this.highlightedReportId = report.id
         this.selectedReportId = report.id
         this.enabled = true
         this.refreshIntervalSec = 60
-        const selectedReport = this.reports.find(item => item.uniqueId === report.id) || report
-        this.displayColumns = selectedReport.defaultColumns ? [...selectedReport.defaultColumns] : null
-        this.useDefaultColumns = !this.isEventReport
+        if (this.selectedReport?.type === 'EVENT_LIST' && this.selectedReport.defaultColumns != null) {
+          this.useDefaultColumns = false
+          this.displayColumns = Array.isArray(this.selectedReport.defaultColumns)
+            ? [...this.selectedReport.defaultColumns]
+            : []
+        } else {
+          this.useDefaultColumns = true
+          this.displayColumns = null
+        }
       },
       selectReportById(reportId) {
         const report = this.reports.find(item => item.uniqueId === reportId)
@@ -209,11 +223,10 @@
       },
       updateDefaultColumns(value) {
         this.useDefaultColumns = value
-        if (value) {
-          this.displayColumns = null
-        } else if (!Array.isArray(this.displayColumns)) {
-          this.displayColumns = [...(this.selectedReport?.defaultColumns || [])]
-        }
+        const defaultColumns = Array.isArray(this.selectedReport?.defaultColumns)
+          ? [...this.selectedReport.defaultColumns]
+          : []
+        this.displayColumns = value ? null : defaultColumns
       },
       addWidget() {
         if (!this.selectedReport || !this.selectedReportSupported) {
@@ -223,7 +236,7 @@
           report: this.selectedReport,
           enabled: this.enabled,
           refreshIntervalSec: this.refreshIntervalSec,
-          displayColumns: this.isEventReport && !this.useDefaultColumns ? this.displayColumns || [] : null,
+          displayColumns: this.isEventReport && !this.useDefaultColumns ? [...(this.displayColumns || [])] : null,
         })
       },
     },
@@ -232,20 +245,25 @@
 <style lang="scss" scoped>
   .report-widget-dialog {
     display: flex;
-    height: 500px;
-    max-height: calc(100vh - 220px);
+    flex-direction: column;
+    height: 690px;
+    max-height: calc(100vh - 170px);
     gap: 16px;
     overflow: hidden;
   }
-  .report-widget-dialog__report-list {
-    height: 100%;
-    max-height: 100%;
-    min-width: 0;
-    flex: 1;
-    overflow-y: auto;
+  .report-widget-dialog__selector {
+    flex: 0 0 auto;
   }
-  .report-widget-dialog__reports-nav {
-    padding: 8px;
+  .report-widget-dialog__exists-warning {
+    display: flex;
+    align-items: center;
+    padding: 6px 8px;
+    background-color: #f5f5f5;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    font-size: 13px;
+    color: #555;
+    margin-bottom: 8px;
   }
   .report-widget-dialog__settings {
     border-top: 1px solid #ddd;
@@ -256,12 +274,14 @@
     min-height: 0;
     min-width: 0;
     flex: 1;
+    height: 0;
     flex-direction: column;
     overflow-y: auto;
   }
   .report-widget-dialog__chart {
+    height: 390px;
     min-height: 390px;
-    flex: 1;
+    flex: 0 0 auto;
     ::v-deep .v-card__title .v-btn:has(.mdi-refresh),
     ::v-deep .v-card__title .v-btn:has(.mdi-eye-off-outline),
     ::v-deep .v-card__title .v-btn:has(.mdi-eye-outline) {
@@ -288,13 +308,8 @@
     align-items: center;
     min-height: 32px;
   }
-  .report-widget-dialog__back {
-    display: flex;
-    justify-content: flex-start;
-  }
 </style>
 <style lang="scss">
-  // Keep the dashboard report selector width stable regardless of report names/descriptions.
   .dashboard-report-selector-menu {
     width: 860px !important;
     max-width: calc(100vw - 32px);
