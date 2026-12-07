@@ -844,6 +844,15 @@ const util = {
       d.getMinutes(),
     )}:${pad(d.getSeconds())} ${ampm}`
   },
+
+  // Builds a preview time range period for dashboard/widget previews.
+  // timeframeHours: hours to look back (e.g. 1 for "1 Hour ago")
+  // serverClockOffsetMs: server clock offset in ms from the config store
+  buildPreviewTimeRange(timeframeHours, serverClockOffsetMs) {
+    const offset = serverClockOffsetMs || 0
+    const hours = timeframeHours || 1
+    return { period: [Date.now() + offset - hours * 3600000, null] }
+  },
 }
 
 export default util

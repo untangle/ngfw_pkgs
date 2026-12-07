@@ -75,6 +75,7 @@
   import PreviewReport from '../../../node_modules/vuntangle/src/shared/Reports/components/PreviewReport.vue'
   import ReportsNav from '../../../node_modules/vuntangle/src/shared/Reports/components/ReportsNav.vue'
   import { tableFields } from '@/util/eventTableColumns'
+  import util from '@/util/util'
   export default {
     name: 'ReportWidgetDialog',
     components: { PreviewReport, ReportsNav, UDialog },
@@ -116,7 +117,6 @@
     },
     data() {
       const offset = this.$store.state.config.serverClockOffsetMs || 0
-      const previewHours = this.timeframe || 1
       return {
         highlightedReportId: null,
         selectedReportId: null,
@@ -124,7 +124,7 @@
         refreshIntervalSec: 60,
         displayColumns: null,
         useDefaultColumns: true,
-        previewTimeRange: { period: [Date.now() + offset - previewHours * 3600000, null] },
+        previewTimeRange: util.buildPreviewTimeRange(this.timeframe, offset),
         refreshOptions: [
           { value: 10, text: '10 seconds' },
           { value: 30, text: '30 seconds' },
@@ -195,14 +195,10 @@
         this.refreshIntervalSec = 60
         this.displayColumns = null
         this.useDefaultColumns = true
-        const offset = this.$store.state.config.serverClockOffsetMs || 0
-        const previewHours = this.timeframe || 1
-        this.previewTimeRange = { period: [Date.now() + offset - previewHours * 3600000, null] }
+        this.previewTimeRange = util.buildPreviewTimeRange(this.timeframe, this.$store.state.config.serverClockOffsetMs)
       },
       selectReport(report) {
-        const offset = this.$store.state.config.serverClockOffsetMs || 0
-        const previewHours = this.timeframe || 1
-        this.previewTimeRange = { period: [Date.now() + offset - previewHours * 3600000, null] }
+        this.previewTimeRange = util.buildPreviewTimeRange(this.timeframe, this.$store.state.config.serverClockOffsetMs)
         this.highlightedReportId = report.id
         this.selectedReportId = report.id
         this.enabled = true
