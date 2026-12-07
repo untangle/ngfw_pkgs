@@ -116,7 +116,6 @@
       timeframe: { type: Number, default: 1 },
     },
     data() {
-      const offset = this.$store.state.config.serverClockOffsetMs || 0
       return {
         highlightedReportId: null,
         selectedReportId: null,
@@ -124,7 +123,7 @@
         refreshIntervalSec: 60,
         displayColumns: null,
         useDefaultColumns: true,
-        previewTimeRange: util.buildPreviewTimeRange(this.timeframe, offset),
+        previewTimeRange: util.buildPreviewTimeRange(this.timeframe, this.$store.state.config.serverClockOffsetMs),
         refreshOptions: [
           { value: 10, text: '10 seconds' },
           { value: 30, text: '30 seconds' },
