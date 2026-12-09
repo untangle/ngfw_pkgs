@@ -1,11 +1,12 @@
 import { set } from 'vue'
-import { cloneDeep } from 'lodash'
+import { cloneDeep, isEqual } from 'lodash'
 import Util from '@/util/setupUtil'
 import util from '@/util/util'
 
 const getDefaultState = () => ({
   editCallback: null,
   networkSetting: null,
+  networkSettingDraft: null,
   systemSetting: null,
   deviceTemperatureInfo: null,
   enabledWanInterfaces: [],
@@ -21,6 +22,11 @@ const getDefaultState = () => ({
 const getters = {
   languageSettings: state => state.languageSettings,
   networkSetting: state => state.networkSetting || [],
+  networkSettingDraft: state => state.networkSettingDraft,
+  interfacesDirty: state => {
+    if (!state.networkSetting || !state.networkSettingDraft) return false
+    return !isEqual(state.networkSetting.interfaces || [], state.networkSettingDraft.interfaces || [])
+  },
   interfaces: state => state?.networkSetting?.interfaces || [],
   interface: state => device => {
     return state.networkSetting?.interfaces?.find(intf => intf.device === device)
@@ -54,6 +60,7 @@ const mutations = {
   },
   SET_INTERFACES: (state, value) => set(state.networkSetting, 'interfaces', value),
   SET_NETWORK_SETTINGS: (state, value) => set(state, 'networkSetting', value),
+  SET_NETWORK_SETTING_DRAFT: (state, value) => set(state, 'networkSettingDraft', value),
   SET_SYSTEM_SETTINGS: (state, value) => set(state, 'systemSetting', value),
   SET_DEVICE_TEMP_INFO: (state, value) => set(state, 'deviceTemperatureInfo', value),
   SET_SYSTEM_TIMEZONES: (state, value) => set(state, 'systemTimeZones', value),
@@ -108,6 +115,18 @@ const actions = {
     } catch (err) {
       Util.handleException(err)
     }
+  },
+
+  async initializeNetworkSettingDraft({ state, commit, dispatch }) {
+    if (state.networkSettingDraft !== null) return
+    await dispatch('getNetworkSettings')
+    if (state.networkSetting) {
+      commit('SET_NETWORK_SETTING_DRAFT', cloneDeep(state.networkSetting))
+    }
+  },
+
+  clearNetworkSettingDraft({ commit }) {
+    commit('SET_NETWORK_SETTING_DRAFT', null)
   },
 
   /* get system settings configuration */

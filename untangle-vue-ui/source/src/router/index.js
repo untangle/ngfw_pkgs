@@ -4,6 +4,7 @@ import { UPageNotFound } from 'vuntangle'
 import auth from './auth'
 import setting from './setting'
 import wizard from './wizard'
+import interfacesRouteGuard from './guards/interfacesRouteGuard'
 import Dashboard from '@/components/Dashboard/Main'
 
 /**
@@ -99,5 +100,7 @@ router.beforeEach((to, from, next) => {
     next()
   }
 })
+
+router.beforeEach(interfacesRouteGuard)
 
 export default router

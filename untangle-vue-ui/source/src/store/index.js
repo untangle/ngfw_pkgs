@@ -103,6 +103,13 @@ const getters = {}
 
 const vuexPersistence = new VuexPersistence({
   storage: window.localStorage,
+  reducer: state => ({
+    ...state, // persist all root-level state as-is
+    settings: {
+      ...state.settings, // persist all settings as-is
+      networkSettingDraft: null, // always exclude draft — session-only, discarded on reload
+    },
+  }),
 })
 
 export default new Store({

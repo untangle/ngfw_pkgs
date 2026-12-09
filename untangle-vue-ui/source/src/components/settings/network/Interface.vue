@@ -43,10 +43,6 @@
       },
     },
 
-    created() {
-      this.$store.dispatch('settings/getNetworkSettings')
-    },
-
     mounted() {
       this.getInterfacesStatus()
     },
