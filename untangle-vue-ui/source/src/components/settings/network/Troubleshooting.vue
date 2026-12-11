@@ -17,7 +17,14 @@
           interfaceOptions: this.interfaceOptions,
           dnsTestHost: this.dnsTestHost,
           tcpTestHost: this.tcpTestHost,
+          connectivityTestReady: this.connectivityTestReady,
         }),
+      }
+    },
+
+    data() {
+      return {
+        connectivityTestReady: null,
       }
     },
 
@@ -45,9 +52,13 @@
       },
     },
 
-    created() {
-      this.$store.dispatch('settings/getUriSettings', false)
+    async created() {
+      const uriSettingsRequest = this.$store.dispatch('settings/getUriSettings', false)
       this.$store.dispatch('settings/getNetworkSettings', false)
+      const uriSettingsResult = await uriSettingsRequest
+      const hosts = [this.dnsTestHost, this.tcpTestHost]
+      this.connectivityTestReady =
+        uriSettingsResult !== false && hosts.every(host => typeof host === 'string' && host.trim().length > 0)
     },
 
     methods: {
@@ -68,8 +79,7 @@
         window.rpc.networkManager.runTroubleshooting(
           (resultReader, err) => {
             if (err) {
-              test.isRunning = false
-              Util.handleException(err)
+              this.handleTestError(test, text, err)
               return
             }
             // integrate with readOutput loop
@@ -88,14 +98,16 @@
        * @param params parameters for the test
        */
       readOutput(resultReader, text, test, params) {
-        let result = text.join('')
-        if (!resultReader) return
+        if (!resultReader) {
+          this.handleTestError(test, text, new Error('Troubleshooting test did not return an output stream.'))
+          return
+        }
 
         const self = this
 
         resultReader.readFromOutput(function (res, ex) {
           if (ex) {
-            Util.handleException(ex)
+            self.handleTestError(test, text, ex)
             return
           }
 
@@ -114,9 +126,17 @@
             }
           }
 
-          result = text.join('')
-          test.output = result
+          test.output = text.join('')
         })
+      },
+
+      handleTestError(test, text, error) {
+        test.isRunning = false
+        const message = error?.message || (typeof error === 'string' ? error : 'Unable to run troubleshooting test.')
+        text.push('Test Failed: ' + message + '\n')
+        text.push('\n--------------------------------------------------------\n\n')
+        test.output = text.join('')
+        Util.handleException(error)
       },
 
       /**
