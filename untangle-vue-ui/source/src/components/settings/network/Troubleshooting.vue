@@ -42,7 +42,8 @@
 
       // interface options for select dropdown in packet test
       interfaceOptions: ({ networkSettings }) => {
-        const interfaces = networkSettings?.interfaces || []
+        const interfaces = networkSettings?.interfaces
+        if (!Array.isArray(interfaces)) return []
         const interfaceOptions = interfaces.map(intf => ({
           text: intf.name,
           value: intf.systemDev,
