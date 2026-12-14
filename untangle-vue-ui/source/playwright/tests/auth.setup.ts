@@ -4,14 +4,32 @@ import { test as setup, expect } from '@playwright/test'
 
 const storageState = process.env.NGFW_STORAGE_STATE || 'playwright/.auth/admin.json'
 
-setup('create authenticated NGFW state', async ({ page }) => {
+setup('create authenticated NGFW state', async ({ page }, testInfo) => {
   const username = process.env.NGFW_USERNAME
   const password = process.env.NGFW_PASSWORD
   if (!username || !password) {
     throw new Error('NGFW_USERNAME and NGFW_PASSWORD are required for the setup-auth project')
   }
 
+  const legacy = testInfo.project.metadata.ui === 'legacy'
   const appBase = (process.env.NGFW_APP_BASE_PATH || '/console').replace(/\/$/, '')
+  if (legacy) {
+    await page.goto('/admin/index.do#config/administration/google')
+    const usernameInput = page.getByRole('textbox', { name: 'Username:', exact: true })
+    const passwordInput = page.getByRole('textbox', { name: 'Password:', exact: true })
+    await usernameInput.click()
+    await usernameInput.fill(username)
+    await usernameInput.press('Tab')
+    await passwordInput.click()
+    await passwordInput.fill(password)
+    await passwordInput.press('Tab')
+    await page.getByRole('button', { name: 'Login', exact: true }).click()
+    await expect(page.getByRole('tab', { name: 'Google', exact: true })).toBeVisible({ timeout: 30_000 })
+    const legacyState = process.env.NGFW_STORAGE_STATE || 'playwright/.auth/legacy-admin.json'
+    fs.mkdirSync(path.dirname(legacyState), { recursive: true })
+    await page.context().storageState({ path: legacyState })
+    return
+  }
   // The Vue router exposes authentication at /login. Visiting the app root
   // produces the SPA's not-found view because the shell has no root route.
   await page.goto(`${appBase}/login`)
