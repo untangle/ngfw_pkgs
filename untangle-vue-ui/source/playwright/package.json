@@ -4,6 +4,7 @@
   "scripts": {
     "test": "playwright test",
     "test:data-validation": "playwright test tests/data-validation/network.spec.ts",
+    "test:legacy-captive-portal-google-oauth": "playwright test --config=playwright.legacy-captive-portal-google-oauth.config.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

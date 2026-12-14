@@ -4,6 +4,7 @@ const storageState = process.env.NGFW_STORAGE_STATE || 'playwright/.auth/admin.j
 
 export default defineConfig({
   testDir: './tests',
+  testIgnore: '**/legacy/**',
   timeout: 60_000,
   expect: { timeout: 8_000 },
   fullyParallel: false,
