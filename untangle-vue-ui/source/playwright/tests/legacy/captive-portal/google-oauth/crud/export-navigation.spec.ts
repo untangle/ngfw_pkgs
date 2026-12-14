@@ -1,9 +1,9 @@
-import { test, expect } from '../../../../fixtures/legacy-oauth'
-import { fresh, oauthData as data, type OAuthState } from '../../../../constants/legacy-oauth'
+import { test, expect } from '../../../../../fixtures/legacy-captive-portal-google-oauth'
+import { fresh, oauthData as data, type OAuthState } from '../../../../../constants/legacy-captive-portal-google-oauth'
 
 const baseline: OAuthState = { mode: 'CUSTOM', id: data.idA, secret: data.secretA }
 
-test('Legacy OAuth: X02 X03 X04 X05 Export uses saved rather than staged credentials', async ({ oauth, credentials }) => {
+test('Legacy Captive Portal Google OAuth: X02 X03 X04 X05 Export uses saved rather than staged credentials', async ({ oauth, credentials }) => {
   await oauth.seed(fresh)
   await test.step('X02: fresh manual and imported staging cannot be exported', async () => {
     await oauth.mode('CUSTOM')
@@ -35,7 +35,7 @@ test('Legacy OAuth: X02 X03 X04 X05 Export uses saved rather than staged credent
   })
 })
 
-test('Legacy OAuth: X13 X15 X17 X18 manual, ID and mode navigation', async ({ oauth }) => {
+test('Legacy Captive Portal Google OAuth: X13 X15 X17 X18 manual, ID and mode navigation', async ({ oauth }) => {
   await oauth.seed(baseline)
   const original = await oauth.export()
   for (const removal of [false, true]) {
@@ -74,7 +74,7 @@ test('Legacy OAuth: X13 X15 X17 X18 manual, ID and mode navigation', async ({ oa
   })
 })
 
-test('Legacy OAuth: X12 X14 X15 X18 imported-state navigation and discard', async ({ oauth, credentials }) => {
+test('Legacy Captive Portal Google OAuth: X12 X14 X15 X18 imported-state navigation and discard', async ({ oauth, credentials }) => {
   await oauth.seed(baseline)
   const original = await oauth.export()
   await oauth.import(credentials.second)
@@ -103,7 +103,7 @@ test('Legacy OAuth: X12 X14 X15 X18 imported-state navigation and discard', asyn
   })
 })
 
-test('Legacy OAuth: X16 X19 dirty-state cleanup before and after successful Saves', async ({ oauth, credentials }) => {
+test('Legacy Captive Portal Google OAuth: X16 X19 dirty-state cleanup before and after successful Saves', async ({ oauth, credentials }) => {
   await oauth.seed(baseline)
   await test.step('X16: untouched and canceled manual-only editor create no false warning', async () => {
     await oauth.editSecret()
@@ -137,7 +137,7 @@ test('Legacy OAuth: X16 X19 dirty-state cleanup before and after successful Save
   })
 })
 
-test('Legacy OAuth: X20 X21 hidden Google fields still validate and support recovery', async ({ oauth }) => {
+test('Legacy Captive Portal Google OAuth: X20 X21 hidden Google fields still validate and support recovery', async ({ oauth }) => {
   await oauth.seed(baseline)
   const original = await oauth.export()
   await oauth.editSecret(data.replacement)

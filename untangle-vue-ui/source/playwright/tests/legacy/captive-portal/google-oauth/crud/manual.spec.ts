@@ -1,9 +1,9 @@
-import { test, expect } from '../../../../fixtures/legacy-oauth'
-import { oauthData as data, type OAuthState } from '../../../../constants/legacy-oauth'
+import { test, expect } from '../../../../../fixtures/legacy-captive-portal-google-oauth'
+import { oauthData as data, type OAuthState } from '../../../../../constants/legacy-captive-portal-google-oauth'
 
 const baseline: OAuthState = { mode: 'CUSTOM', id: data.idA, secret: data.secretA }
 
-test('Legacy OAuth: U02 U03 E01 E02 X03 X07 saved retention and mode changes', async ({ oauth }) => {
+test('Legacy Captive Portal Google OAuth: U02 U03 E01 E02 X03 X07 saved retention and mode changes', async ({ oauth }) => {
   await oauth.seed(baseline)
   const original = await oauth.export()
   await test.step('U03 E01 X03: Custom no-op retains exact saved envelope', async () => {
@@ -22,7 +22,7 @@ test('Legacy OAuth: U02 U03 E01 E02 X03 X07 saved retention and mode changes', a
   })
 })
 
-test('Legacy OAuth: E03 E04 E19 X10 ID-only and untouched-secret retention', async ({ oauth }) => {
+test('Legacy Captive Portal Google OAuth: E03 E04 E19 X10 ID-only and untouched-secret retention', async ({ oauth }) => {
   await oauth.seed(baseline)
   const original = await oauth.export()
   await test.step('E03: ID-only edit does not open secret editor', async () => {
@@ -43,7 +43,7 @@ test('Legacy OAuth: E03 E04 E19 X10 ID-only and untouched-secret retention', asy
   })
 })
 
-test('Legacy OAuth: E05 E06 E17 E23 X11 manual replacements and mode roundtrip', async ({ oauth }) => {
+test('Legacy Captive Portal Google OAuth: E05 E06 E17 E23 X11 manual replacements and mode roundtrip', async ({ oauth }) => {
   await oauth.seed(baseline)
   await test.step('E05 X11: secret-only replacement saved under Default', async () => {
     await oauth.editSecret(data.secretB)
@@ -63,7 +63,7 @@ test('Legacy OAuth: E05 E06 E17 E23 X11 manual replacements and mode roundtrip',
   })
 })
 
-test('Legacy OAuth: E07 E08 E16 Cancel retains saved cipher and independent ID edits', async ({ oauth }) => {
+test('Legacy Captive Portal Google OAuth: E07 E08 E16 Cancel retains saved cipher and independent ID edits', async ({ oauth }) => {
   await oauth.seed(baseline)
   const original = await oauth.export()
   await test.step('E07: cancel replacement restores saved secret', async () => {
@@ -85,7 +85,7 @@ test('Legacy OAuth: E07 E08 E16 Cancel retains saved cipher and independent ID e
   })
 })
 
-test('Legacy OAuth: E09 E10 E13 E14 clearing ID and then both credentials', async ({ oauth }) => {
+test('Legacy Captive Portal Google OAuth: E09 E10 E13 E14 clearing ID and then both credentials', async ({ oauth }) => {
   await oauth.seed(baseline)
   const original = await oauth.export()
   await test.step('E09 E10: Custom rejects missing ID; Default keeps cipher-only pair', async () => {
@@ -111,7 +111,7 @@ test('Legacy OAuth: E09 E10 E13 E14 clearing ID and then both credentials', asyn
   })
 })
 
-test('Legacy OAuth: E11 E12 E15 E18 deliberate saved-secret removal', async ({ oauth }) => {
+test('Legacy Captive Portal Google OAuth: E11 E12 E15 E18 deliberate saved-secret removal', async ({ oauth }) => {
   await oauth.seed(baseline)
   await test.step('E11 E18 E12: explicit blank survives mode roundtrip and wins over saved cipher', async () => {
     const original = await oauth.export()
@@ -137,7 +137,7 @@ test('Legacy OAuth: E11 E12 E15 E18 deliberate saved-secret removal', async ({ o
   })
 })
 
-test('Legacy OAuth: E20 E21 E22 E23 replacement fidelity and preview boundaries', async ({ oauth }) => {
+test('Legacy Captive Portal Google OAuth: E20 E21 E22 E23 replacement fidelity and preview boundaries', async ({ oauth }) => {
   await oauth.seed(baseline)
   await test.step('E20: same plaintext is a replacement without deterministic-cipher assumptions', async () => {
     await oauth.editSecret(data.secretA)

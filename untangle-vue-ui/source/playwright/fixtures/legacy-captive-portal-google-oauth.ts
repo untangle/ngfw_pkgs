@@ -2,7 +2,7 @@ import { expect, test as base, type Page } from '@playwright/test'
 import {
   type Envelope, type Mode, type OAuthState, importedPending, manualPending,
   noSecret, oauthData, preview,
-} from '../constants/legacy-oauth'
+} from '../constants/legacy-captive-portal-google-oauth'
 
 export const oauthPath = '/admin/index.do#config/administration/google'
 const savedMessage = 'Administration settings saved!'

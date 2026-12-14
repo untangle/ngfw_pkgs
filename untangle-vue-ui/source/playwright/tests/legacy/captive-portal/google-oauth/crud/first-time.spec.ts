@@ -1,7 +1,7 @@
-import { test, expect } from '../../../../fixtures/legacy-oauth'
-import { fresh, oauthData as data } from '../../../../constants/legacy-oauth'
+import { test, expect } from '../../../../../fixtures/legacy-captive-portal-google-oauth'
+import { fresh, oauthData as data } from '../../../../../constants/legacy-captive-portal-google-oauth'
 
-test('Legacy OAuth: U01 F01 F12 X01 empty baseline and fresh type/erase', async ({ oauth }) => {
+test('Legacy Captive Portal Google OAuth: U01 F01 F12 X01 empty baseline and fresh type/erase', async ({ oauth }) => {
   await oauth.seed(fresh)
   await test.step('U01 F01: empty Default survives no-op Save', async () => {
     await oauth.assertState(fresh)
@@ -21,7 +21,7 @@ test('Legacy OAuth: U01 F01 F12 X01 empty baseline and fresh type/erase', async 
   })
 })
 
-test('Legacy OAuth: F02–F08 X21 first-time validation and correction', async ({ oauth }) => {
+test('Legacy Captive Portal Google OAuth: F02–F08 X21 first-time validation and correction', async ({ oauth }) => {
   await oauth.seed(fresh)
   await oauth.mode('CUSTOM')
   await test.step('F02: both missing; instruct Change without opening editor', async () => {
@@ -64,7 +64,7 @@ test('Legacy OAuth: F02–F08 X21 first-time validation and correction', async (
   })
 })
 
-test('Legacy OAuth: F09 X11 complete first-time pair saved inactive', async ({ oauth }) => {
+test('Legacy Captive Portal Google OAuth: F09 X11 complete first-time pair saved inactive', async ({ oauth }) => {
   await oauth.seed(fresh)
   await oauth.mode('CUSTOM')
   await oauth.fillId(data.idB)
@@ -75,7 +75,7 @@ test('Legacy OAuth: F09 X11 complete first-time pair saved inactive', async ({ o
   await oauth.commit({ mode: 'DEFAULT', id: data.idB, secret: data.secretB })
 })
 
-test('Legacy OAuth: F10 F11 F13 F14 X06 incomplete Default pairs and completion', async ({ oauth }) => {
+test('Legacy Captive Portal Google OAuth: F10 F11 F13 F14 X06 incomplete Default pairs and completion', async ({ oauth }) => {
   await oauth.seed(fresh)
   await test.step('F13 F14 F10: Cancel retains ID, not secret; ID-only Default allowed', async () => {
     await oauth.mode('CUSTOM')
@@ -109,7 +109,7 @@ test('Legacy OAuth: F10 F11 F13 F14 X06 incomplete Default pairs and completion'
   })
 })
 
-test('Legacy OAuth: F16 X09 inactive ID rules and Export/Import inconsistency', async ({ oauth }) => {
+test('Legacy Captive Portal Google OAuth: F16 X09 inactive ID rules and Export/Import inconsistency', async ({ oauth }) => {
   await oauth.seed(fresh)
   let baseline = fresh
   for (const id of [' bad id! ', 'a'.repeat(257), ` ${data.idB} `, '   ']) {

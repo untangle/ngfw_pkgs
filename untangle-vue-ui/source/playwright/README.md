@@ -11,7 +11,7 @@ Run from this directory with an expendable, configured appliance:
 NGFW_UI_URL='https://<HOST>' \
 NGFW_USERNAME='<USER>' \
 NGFW_PASSWORD='<REDACTED_SECRET>' \
-yarn test:legacy-oauth
+yarn test:legacy-captive-portal-google-oauth
 ```
 
 This suite targets `/admin/index.do#config/administration/google`, not the Vue
@@ -26,9 +26,9 @@ suites or make manual Administration changes concurrently. The smoke lane does
 not Save, create credential fixtures, or make persistent settings changes.
 
 ```sh
-yarn test:legacy-oauth --list
-yarn test:legacy-oauth --grep 'first-time validation'
-yarn test:legacy-oauth tests/legacy/oauth/smoke
+yarn test:legacy-captive-portal-google-oauth --list
+yarn test:legacy-captive-portal-google-oauth --grep 'first-time validation'
+yarn test:legacy-captive-portal-google-oauth tests/legacy/captive-portal/google-oauth/smoke
 yarn typecheck
 ```
 
@@ -36,8 +36,19 @@ For a targeted run with an already valid legacy storage state:
 
 ```sh
 NGFW_UI_URL='https://<HOST>' \
-yarn test:legacy-oauth --project=chromium-legacy-oauth --no-deps --grep 'I20 I21 N12'
+yarn test:legacy-captive-portal-google-oauth --project=chromium-legacy-captive-portal-google-oauth --no-deps --grep 'I20 I21 N12'
 ```
+
+The suite lives under `tests/legacy/captive-portal/google-oauth/`, with separate
+`crud/` and `smoke/` lanes. Its config is
+`playwright.legacy-captive-portal-google-oauth.config.ts`; the similarly named
+fixture and constants keep this Administration feature distinct from broader
+captive portal sign-in tests and other OAuth features.
+
+Legacy authentication visits `/admin/index.do`, submits credentials, and waits
+for the authenticated Config navigation button before saving storage state.
+It does not navigate to Google or assert a feature-specific tab. The suite's
+screen fixture owns navigation to the exact Administration Google route.
 
 The suite uses real UI Save, Import, Export, dialogs, downloads, and reloads.
 It contains **30 feature tests** (one read-only smoke and 29 state-changing

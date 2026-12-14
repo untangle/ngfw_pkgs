@@ -1,10 +1,10 @@
-import { test, expect } from '../../../../fixtures/legacy-oauth'
-import { fresh, oauthData as data, type OAuthState } from '../../../../constants/legacy-oauth'
+import { test, expect } from '../../../../../fixtures/legacy-captive-portal-google-oauth'
+import { fresh, oauthData as data, type OAuthState } from '../../../../../constants/legacy-captive-portal-google-oauth'
 
 const invalidExport = 'Select a valid Captive Portal Google OAuth credentials export.'
 
 for (const stage of ['fresh', 'saved', 'manual', 'imported'] as const) {
-  test(`Legacy OAuth: I01 I02 I18 N01–N11 N14 import-file contract with ${stage} state`, async ({ oauth, credentials }) => {
+  test(`Legacy Captive Portal Google OAuth: I01 I02 I18 N01–N11 N14 import-file contract with ${stage} state`, async ({ oauth, credentials }) => {
     const baseline: OAuthState = stage === 'fresh' ? fresh : { mode: 'CUSTOM', id: data.idA, secret: data.secretA }
     await oauth.seed(baseline)
     const saved = stage === 'fresh' ? undefined : await oauth.export()

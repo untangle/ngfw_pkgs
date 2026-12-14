@@ -1,10 +1,10 @@
-import { test, expect } from '../../../../fixtures/legacy-oauth'
-import { fresh, oauthData as data, unusableEnvelope, type OAuthState } from '../../../../constants/legacy-oauth'
+import { test, expect } from '../../../../../fixtures/legacy-captive-portal-google-oauth'
+import { fresh, oauthData as data, unusableEnvelope, type OAuthState } from '../../../../../constants/legacy-captive-portal-google-oauth'
 
 const baseline: OAuthState = { mode: 'CUSTOM', id: data.idA, secret: data.secretA }
 const imported: OAuthState = { mode: 'CUSTOM', id: data.idB, secret: data.secretB }
 
-test('Legacy OAuth: I03 I04 I17 I23 Custom import creation, replacement and identical-cipher retention', async ({ oauth, credentials }) => {
+test('Legacy Captive Portal Google OAuth: I03 I04 I17 I23 Custom import creation, replacement and identical-cipher retention', async ({ oauth, credentials }) => {
   await oauth.seed(fresh)
   await test.step('I03: fresh Custom import stages then persists exact envelope', async () => {
     await oauth.mode('CUSTOM')
@@ -30,7 +30,7 @@ test('Legacy OAuth: I03 I04 I17 I23 Custom import creation, replacement and iden
   })
 })
 
-test('Legacy OAuth: I05 I07 I15 I16 I23 inactive import and ID-only edits', async ({ oauth, credentials }) => {
+test('Legacy Captive Portal Google OAuth: I05 I07 I15 I16 I23 inactive import and ID-only edits', async ({ oauth, credentials }) => {
   await oauth.seed(baseline)
   await test.step('I05: Default preserves and commits imported pair', async () => {
     await oauth.import(credentials.second)
@@ -59,7 +59,7 @@ test('Legacy OAuth: I05 I07 I15 I16 I23 inactive import and ID-only edits', asyn
   })
 })
 
-test('Legacy OAuth: I06 confirmed import overrides pending replacement and removal', async ({ oauth, credentials }) => {
+test('Legacy Captive Portal Google OAuth: I06 confirmed import overrides pending replacement and removal', async ({ oauth, credentials }) => {
   await oauth.seed(baseline)
   for (const removal of [false, true]) {
     await test.step(`I06: import overrides manual ${removal ? 'removal' : 'replacement'}`, async () => {
@@ -78,7 +78,7 @@ test('Legacy OAuth: I06 confirmed import overrides pending replacement and remov
   }
 })
 
-test('Legacy OAuth: I08 I09 I11 I14 I18 imported-secret retention through warning and Cancel', async ({ oauth, credentials }) => {
+test('Legacy Captive Portal Google OAuth: I08 I09 I11 I14 I18 imported-secret retention through warning and Cancel', async ({ oauth, credentials }) => {
   await oauth.seed(baseline)
   await oauth.import(credentials.second)
   await test.step('I08 I09: decline override, then accept untouched editor; import remains candidate', async () => {
@@ -108,7 +108,7 @@ test('Legacy OAuth: I08 I09 I11 I14 I18 imported-secret retention through warnin
   }
 })
 
-test('Legacy OAuth: I10 I19 manual replacement overrides imported cipher across mode roundtrip', async ({ oauth, credentials }) => {
+test('Legacy Captive Portal Google OAuth: I10 I19 manual replacement overrides imported cipher across mode roundtrip', async ({ oauth, credentials }) => {
   await oauth.seed(baseline)
   await oauth.import(credentials.second)
   await oauth.editSecret(data.replacement)
@@ -122,7 +122,7 @@ test('Legacy OAuth: I10 I19 manual replacement overrides imported cipher across 
   expect(saved.encryptedClientSecret).not.toBe(credentials.second.encryptedClientSecret)
 })
 
-test('Legacy OAuth: I12 I13 explicit imported-secret removal rejects Custom and commits Default', async ({ oauth, credentials }) => {
+test('Legacy Captive Portal Google OAuth: I12 I13 explicit imported-secret removal rejects Custom and commits Default', async ({ oauth, credentials }) => {
   await oauth.seed(baseline)
   const original = await oauth.export()
   await oauth.import(credentials.second)
@@ -138,7 +138,7 @@ test('Legacy OAuth: I12 I13 explicit imported-secret removal rejects Custom and 
 })
 
 for (const mode of ['CUSTOM', 'DEFAULT'] as const) {
-  test(`Legacy OAuth: I20 I21 N12 X21 bad-cipher Save rejection and recovery in ${mode}`, async ({ oauth }) => {
+  test(`Legacy Captive Portal Google OAuth: I20 I21 N12 X21 bad-cipher Save rejection and recovery in ${mode}`, async ({ oauth }) => {
     await oauth.seed(baseline)
     const original = await oauth.export()
     await oauth.import(unusableEnvelope())

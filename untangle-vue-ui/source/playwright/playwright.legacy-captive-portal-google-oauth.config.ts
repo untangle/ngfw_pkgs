@@ -10,7 +10,7 @@ export default defineConfig({
   retries: 0,
   workers: 1,
   fullyParallel: false,
-  outputDir: 'test-results/legacy-oauth',
+  outputDir: 'test-results/legacy-captive-portal-google-oauth',
   use: { ...config.use, trace: 'off', screenshot: 'off', video: 'off' },
   projects: [
     {
@@ -20,8 +20,8 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
     {
-      name: 'chromium-legacy-oauth',
-      testMatch: /legacy\/oauth\/.*\.spec\.ts/,
+      name: 'chromium-legacy-captive-portal-google-oauth',
+      testMatch: /legacy\/captive-portal\/google-oauth\/.*\.spec\.ts/,
       dependencies: ['setup-auth'],
       use: { ...devices['Desktop Chrome'], storageState },
     },

@@ -1,6 +1,6 @@
-import { test, expect } from '../../../../fixtures/legacy-oauth'
+import { test, expect } from '../../../../../fixtures/legacy-captive-portal-google-oauth'
 
-test('Legacy OAuth smoke: U04–U07 controls and blank password editor (no Save)', async ({ oauth }) => {
+test('Legacy Captive Portal Google OAuth smoke: U04–U07 controls and blank password editor (no Save)', async ({ oauth }) => {
   await oauth.mode('DEFAULT')
   await expect(oauth.id).toBeDisabled()
   await expect(oauth.change).toBeDisabled()
