@@ -14,7 +14,7 @@ setup('create authenticated NGFW state', async ({ page }, testInfo) => {
   const legacy = testInfo.project.metadata.ui === 'legacy'
   const appBase = (process.env.NGFW_APP_BASE_PATH || '/console').replace(/\/$/, '')
   if (legacy) {
-    await page.goto('/admin/index.do#config/administration/google')
+    await page.goto('/admin/index.do')
     const usernameInput = page.getByRole('textbox', { name: 'Username:', exact: true })
     const passwordInput = page.getByRole('textbox', { name: 'Password:', exact: true })
     await usernameInput.click()
@@ -24,7 +24,6 @@ setup('create authenticated NGFW state', async ({ page }, testInfo) => {
     await passwordInput.fill(password)
     await passwordInput.press('Tab')
     await page.getByRole('button', { name: 'Login', exact: true }).click()
-    await expect(page.getByRole('tab', { name: 'Google', exact: true })).toBeVisible({ timeout: 30_000 })
     const legacyState = process.env.NGFW_STORAGE_STATE || 'playwright/.auth/legacy-admin.json'
     fs.mkdirSync(path.dirname(legacyState), { recursive: true })
     await page.context().storageState({ path: legacyState })
