@@ -54,7 +54,7 @@
     computed: {
       device: ({ $route }) => $route.params.device,
       type: ({ $route }) => $route.params.type,
-      interfaces: ({ $store }) => $store.getters['settings/interfaces'],
+      interfaces: ({ $store }) => $store.getters['config/interfaces'],
       intfSetting: ({ interfaces, device }) => interfaces.find(intf => intf.device === device),
     },
     async mounted() {
@@ -152,7 +152,8 @@
         if (!isValid) return
         this.$store.commit('SET_LOADER', true)
         this.isSaving = true
-        const resultIntf = await this.$store.dispatch('settings/setInterfaces', [newSettings]).finally(() => {
+        // Save interface settings by updating the current/new interface- newSettings
+        const resultIntf = await this.$store.dispatch('config/setInterfaces', [newSettings]).finally(() => {
           this.isSaving = false
           this.$store.commit('SET_LOADER', false)
         })

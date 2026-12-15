@@ -18,11 +18,18 @@ module.exports = {
       '/setup': {
         target: `http://ngfw.untangle.com/`,
       },
+      '/quarantine': {
+        target: `http://ngfw.untangle.com/`,
+      },
+      '/reports': {
+        target: `http://ngfw.untangle.com/`,
+      },
     },
   },
   configureWebpack: {
     resolve: {
       fallback: { 'url': false, 'util': false },
+      symlinks: false,
     },
     // output: {
     //   filename: `vue-app.js`,

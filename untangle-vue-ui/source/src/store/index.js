@@ -3,8 +3,12 @@ import Vuex, { Store } from 'vuex'
 import VuexPersistence from 'vuex-persist'
 import setup from './setup'
 import auth from './auth'
-import settings from './settings'
+import config from './config'
 import apps from './apps'
+import reports from './reports'
+import session from './session'
+import metrics from './metrics'
+import context from './context'
 
 Vue.use(Vuex)
 
@@ -103,14 +107,40 @@ const getters = {}
 
 const vuexPersistence = new VuexPersistence({
   storage: window.localStorage,
+  reducer: state => {
+    // Destructure to exclude autoInstallApps from apps module
+    // eslint-disable-next-line no-unused-vars
+    const { autoInstallApps, ...appsStateWithoutAutoInstall } = state.apps || {}
+
+    // CRITICAL: Exclude session, metrics, and context modules from persistence
+    // - session: Must reset on every page load/hard refresh
+    // - metrics: Transient polling data, should not be persisted
+    // - context: Derived from URL query string on each load
+    // eslint-disable-next-line no-unused-vars
+    const { session, metrics, context, ...stateWithoutTransient } = state
+
+    // Exclude transient report state so policy/configuration changes are fetched fresh each session.
+    // eslint-disable-next-line no-unused-vars
+    const { globalConditions, policiesInfo, ...reportsWithoutTransient } = state.reports || {}
+
+    return {
+      ...stateWithoutTransient,
+      apps: appsStateWithoutAutoInstall,
+      reports: reportsWithoutTransient,
+    }
+  },
 })
 
 export default new Store({
   modules: {
     auth,
     setup,
-    settings,
+    config,
     apps,
+    reports,
+    session,
+    metrics,
+    context,
   },
   state: getDefaultState,
   getters,

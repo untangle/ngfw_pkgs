@@ -15,10 +15,30 @@ import i18n from '@/plugins/vue-i18n'
 import http from '@/plugins/http'
 import store from '@/store'
 import Rpc from '@/util/Rpc'
+import { rpcCall } from '@/util/rpcHelpers'
+import { VTypes } from '@/util/VTypes'
+import Util from '@/util/setupUtil'
 
 export const hourInMilliseconds = 60 * 60 * 1000
 
 const util = {
+  /**
+   * Checks a network against NGFW's registered network spaces.
+   * The backend returns the conflicting network registration, or null when the
+   * requested network is available.
+   *
+   * @param {string} ownerName - network-space owner requesting the check
+   * @param {string} network - network in CIDR notation
+   * @param {object} options - rpcCall error-handling options
+   * @returns {Promise<object|null>} conflicting registration, or null when available
+   */
+  checkNetworkAvailability(ownerName, network, options = {}) {
+    return rpcCall(window.rpc?.UvmContext?.netspaceManager?.()?.isNetworkAvailable, [ownerName, network], {
+      fallback: null,
+      ...options,
+    })
+  },
+
   async addressChecker(cidr) {
     let response
     try {
@@ -33,6 +53,17 @@ const util = {
     } catch (ex) {
       return null
     }
+  },
+
+  // returns milliseconds depending of the servlet ADMIN or REPORTS
+  getMilliseconds() {
+    if (window.rpc?.systemManager) {
+      return Rpc.directData('rpc.systemManager.getMilliseconds')
+    }
+    if (window.rpc?.ReportsContext) {
+      return Rpc.directData('rpc.ReportsContext.getMilliseconds')
+    }
+    return Date.now()
   },
 
   /**
@@ -75,7 +106,7 @@ const util = {
         value = i18n.t(addressTypeOptions.find(o => o.value === value)?.text)
       }
       if (c.type.includes('_INTERFACE_ZONE') && c.value !== null) {
-        value = store.getters['settings/interfaceById'](parseInt(value))?.name
+        value = store.getters['config/interfaceById'](parseInt(value))?.name
       }
       if (c.type === 'IP_PROTOCOL' && c.value !== null) {
         const strVal = c.value + '' // make sure it's a string
@@ -165,7 +196,7 @@ const util = {
         break
       }
       case 'WAN_POLICY': {
-        const policy = store.getters['settings/policyById'](rule.action?.policy)
+        const policy = store.getters['config/policyById'](rule.action?.policy)
         actionStr = `<span class="primary--text font-weight-bold">
           ${i18n.t('action_wan_policy_is')} ${policy?.description || '?'}</span>`
         break
@@ -520,12 +551,31 @@ const util = {
     return url
   },
 
+  getAbout() {
+    let about = null
+    if (about === null) {
+      about = [
+        'uid=' + window.rpc.serverUID,
+        'version=' + window.rpc.fullVersion,
+        'webui=true',
+        'lang=' + window.rpc.languageSettings.language,
+        'applianceModel=' + window.rpc.applianceModel,
+        'installType=' + window.rpc.installType,
+      ].join('&')
+      return about
+    }
+  },
+
   /**
    * Reloads licenses by making a direct RPC call.
    * @returns {Promise<void>}
    */
   async reloadLicenses() {
-    await Rpc.directData('rpc.UvmContext.licenseManager.reloadLicenses', true)
+    try {
+      await Rpc.directData('rpc.UvmContext.licenseManager.reloadLicenses', true)
+    } catch (ex) {
+      Util.handleException(ex)
+    }
   },
 
   /**
@@ -551,6 +601,257 @@ const util = {
       script.onerror = reject
       document.body.appendChild(script)
     })
+  },
+
+  /**
+   * Constructs the certificate subject string from certificate details.
+   * @param {Object} details - Object containing certificate details like commonName, country, etc.
+   * @returns {string} The formatted certificate subject string.
+   */
+  createCertSubject(details) {
+    const certSubject = [
+      '/CN=' + details.commonName,
+      '/C=' + details.country,
+      '/ST=' + details.state,
+      '/L=' + details.locality,
+      '/O=' + details.organization,
+    ]
+
+    if (details.organizationalUnit && details.organizationalUnit.length > 0) {
+      certSubject.push('/OU=' + details.organizationalUnit)
+    }
+
+    return certSubject.join('')
+  },
+
+  /**
+   * Creates a comma-separated string of Subject Alternative Names (SANs).
+   * @param {string} altNames - A string of comma-separated alternative names.
+   * @returns {string} A formatted string of SANs for use in certificate generation.
+   */
+  createAltNames(altNames) {
+    if (!altNames || altNames.length === 0) {
+      return ''
+    }
+
+    const hostnameRegex =
+      /^(([a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9-]*[a-zA-Z0-9])\.)*([A-Za-z0-9]|[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9])$/
+    const altNameTokens = altNames.split(',')
+    const altNamesArray = []
+
+    for (let i = 0; i < altNameTokens.length; i++) {
+      const altName = altNameTokens[i].trim()
+      if (VTypes.ipAddress.validate(altName)) {
+        altNamesArray.push('IP:' + altName + ',DNS:' + altName)
+      } else if (hostnameRegex.test(altName)) {
+        altNamesArray.push('DNS:' + altName)
+      } else {
+        altNamesArray.push(altName)
+      }
+    }
+    return altNamesArray.join(',')
+  },
+
+  /**
+   * Determines if a certificate can be deleted based on certain conditions.
+   * A certificate cannot be deleted if it's the system's Apache certificate ('apache.pem')
+   * or if it is assigned to one or more services (HTTPS, SMTPS, IPsec, RADIUS).
+   *
+   * @param {object} data - The certificate data object.
+   * @param {string} data.fileName - The file name of the certificate.
+   * @returns {{allowed: boolean, message?: string}} An object indicating if deletion is allowed and an optional error message.
+   */
+  canDeleteCertificate(data) {
+    if (data.fileName === 'apache.pem') {
+      return {
+        allowed: false,
+        message: 'system_certificate_cannot_removed_error_message',
+      }
+    }
+
+    if (data.httpsServer || data.smtpsServer || data.ipsecServer || data.radiusServer) {
+      return {
+        allowed: false,
+        message: 'certificate_assigned_to_one_or_more_services_error_message',
+      }
+    }
+
+    return { allowed: true }
+  },
+
+  /**
+   * Returns the Quarantine RPC client instance (singleton)
+   * Creates and caches the client in window.quarantineRpc
+   * @returns {Object} Quarantine RPC client
+   */
+  getQuarantineRpc() {
+    if (!window.quarantineRpc) {
+      window.quarantineRpc = new window.JSONRpcClient('/quarantine/JSON-RPC').Quarantine
+    }
+    return window.quarantineRpc
+  },
+
+  /**
+   * Checks if the Policy Manager app is installed by making a direct RPC call.
+   * @returns
+   */
+  isPolicyManagerInstalled() {
+    try {
+      return Rpc.directData('rpc.appManager.app', 'policy-manager')
+    } catch (ex) {
+      Util.handleException(ex)
+    }
+  },
+
+  /**
+   * Checks if the Reports app is installed by making a direct RPC call.
+   * @returns
+   */
+  isReportsInstalled() {
+    try {
+      return Rpc.directData('rpc.appManager.app', 'reports')
+    } catch (ex) {
+      Util.handleException(ex)
+    }
+  },
+
+  isRestricted() {
+    try {
+      return Rpc.directData('rpc.UvmContext.licenseManager.isRestricted')
+    } catch (ex) {
+      Util.handleException(ex)
+    }
+  },
+
+  isRegistered() {
+    return window.rpc.isRegistered
+  },
+
+  getLicenseServerConnectivity() {
+    try {
+      return Rpc.directData('rpc.UvmContext.licenseManager.getLicenseServerConnectivity')
+    } catch (ex) {
+      Util.handleException(ex)
+    }
+  },
+
+  isCCHidden() {
+    return window.rpc.isCCHidden
+  },
+
+  getLicenseMessage(license, vuntangle) {
+    let message = ''
+    if (!license) {
+      return message
+    }
+    if (license.trial) {
+      if (license.expired) {
+        message = vuntangle.$t('free_trial_expired')
+      } else if (license.daysRemaining < 2) {
+        message = vuntangle.$t('free_trial_expires_today')
+      } else if (license.daysRemaining < 32) {
+        message = vuntangle.$t('free_trial_days_remaining', [license.daysRemaining])
+      } else {
+        message = vuntangle.$t('free_trial')
+      }
+    } else if (!license.valid) {
+      message = vuntangle.$t(license.status?.toLowerCase().replace(/\s+/g, '_'))
+    }
+    return message
+  },
+
+  /**
+   * Converts kebab-case string to PascalCase
+   * @param {string} str - kebab-case string
+   * @returns {string} PascalCase string
+   * @example kebabToPascal('web-filter') // returns 'WebFilter'
+   */
+  kebabToPascal(str) {
+    return str
+      .split('-')
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+      .join('')
+  },
+
+  /**
+   * Formats a Unix timestamp in seconds in the server's timezone.
+   *
+   * @param {number|string} value - Unix timestamp in seconds
+   * @param {number} serverOffsetMs - server UTC offset in milliseconds
+   * @param {Intl.DateTimeFormatOptions} options - locale date-time formatting options
+   * @returns {string} localized timestamp, or an empty string when no timestamp is available
+   */
+  formatUnixTimestamp(value, serverOffsetMs = 0, options = { hour12: true }) {
+    const timestamp = Number(value)
+    if (!timestamp) return ''
+
+    const browserOffsetMs = new Date().getTimezoneOffset() * 60000
+    return new Date(timestamp * 1000 + browserOffsetMs + serverOffsetMs).toLocaleString(undefined, options)
+  },
+
+  // formats a number of bytes into a human-readable string with appropriate units (e.g., KB, MB, GB)
+  formatBytes(value) {
+    if (value === null || value === undefined || value === '') {
+      return ''
+    }
+    const bytes = Number(value)
+    if (!Number.isFinite(bytes)) {
+      return ''
+    }
+    if (bytes === 0) {
+      return '0'
+    }
+    const units = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB']
+    const index =
+      Math.abs(bytes) < 1000 ? 0 : Math.min(Math.floor(Math.log(Math.abs(bytes)) / Math.log(1000)), units.length - 1)
+    return `${parseFloat((bytes / 1000 ** index).toFixed(2))} ${units[index]}`
+  },
+
+  // formats a number of seconds into a human-readable uptime string (e.g., "1y 2d 3h 4m")
+  formatUptime(value) {
+    if (value === '' || value === null || value === undefined) {
+      return ''
+    }
+    const seconds = Number(value)
+    if (!Number.isFinite(seconds) || seconds < 0) {
+      return ''
+    }
+    const years = Math.floor(seconds / 31536000)
+    const days = Math.floor((seconds % 31536000) / 86400)
+    const hours = Math.floor((seconds % 86400) / 3600)
+    const minutes = Math.floor((seconds % 3600) / 60)
+    return [
+      years > 0 ? `${years}y` : '',
+      days > 0 ? `${days}d` : '',
+      hours > 0 ? `${hours}h` : '',
+      minutes > 0 ? `${minutes}m` : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+  },
+
+  // formats a timestamp object to a human-readable string in the server's timezone
+  formatTimestamp(ts) {
+    if (!ts || ts.time === 0) return i18n.t('never')
+    const browserOffsetMs = new Date().getTimezoneOffset() * 60000
+    const serverOffsetMs = store.getters['config/timeZoneOffset'] || 0
+    const d = new Date(ts.time + browserOffsetMs + serverOffsetMs)
+    const pad = n => String(n).padStart(2, '0')
+    const hours24 = d.getHours()
+    const hours12 = hours24 % 12 || 12
+    const ampm = hours24 < 12 ? 'am' : 'pm'
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(hours12)}:${pad(
+      d.getMinutes(),
+    )}:${pad(d.getSeconds())} ${ampm}`
+  },
+
+  // Builds a preview time range period for dashboard/widget previews.
+  // timeframeHours: hours to look back (e.g. 1 for "1 Hour ago")
+  // serverClockOffsetMs: server clock offset in ms from the config store
+  buildPreviewTimeRange(timeframeHours, serverClockOffsetMs) {
+    const offset = serverClockOffsetMs || 0
+    const hours = timeframeHours || 1
+    return { period: [Date.now() + offset - hours * 3600000, null] }
   },
 }
 
