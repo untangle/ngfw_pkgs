@@ -1,4 +1,13 @@
+# Authentication state
 .auth/
 .env.ngfw.local
-playwright-report/
+playwright/.auth/
+
+# Dependencies
+node_modules/
+
+# Test results
 test-results/
+
+# Playwright reports
+playwright-report/
