@@ -3,14 +3,12 @@
     <settings-interface
       ref="component"
       :settings="intfSetting"
-      :is-saving="isSaving"
       :type="type"
-      :interfaces="interfaces"
+      :interfaces="draftInterfaces"
       :status="status"
       :features="features"
       @check-network-availability="isNetworkAvailable"
       @renew-dhcp="onRenewDhcp"
-      @delete="onDelete"
       @get-wifi-channels="onGetWifiChannels"
       @get-country-code-items="onGetCountryItems"
       @get-wireless-channels="onGetWirelessChannels"
@@ -19,8 +17,8 @@
     >
       <template #actions="{ newSettings, isDirty, validate }">
         <u-btn to="/settings/network/interfaces" class="mr-2">{{ $t('back_to_list') }}</u-btn>
-        <u-btn :min-width="null" :disabled="!isDirty" @click="onSave(newSettings, validate)">
-          {{ $t('save') }}
+        <u-btn :min-width="null" :disabled="!isDirty" @click="onStage(newSettings, validate)">
+          {{ isAddMode ? $t('add') : $t('update') }}
         </u-btn>
       </template>
     </settings-interface>
@@ -38,22 +36,24 @@
     mixins: [interfaceMixin],
     data: () => ({
       status: null,
-      isSaving: false,
       features: {
         hasPppoe: true,
         hasNatIngress: true,
         hasBridged: true,
+        hasNoDelete: true,
       },
     }),
     computed: {
       device: ({ $route }) => $route.params.device,
       type: ({ $route }) => $route.params.type,
-      interfaces: ({ $store }) => $store.getters['settings/interfaces'],
-      intfSetting: ({ interfaces, device }) => interfaces.find(intf => intf.device === device),
+      isAddMode: ({ device }) => !device,
+      draftInterfaces: ({ $store }) => $store.getters['settings/networkSettingDraft']?.interfaces || [],
+      intfSetting: ({ draftInterfaces, device }) =>
+        device ? draftInterfaces.find(i => i.device === device) : undefined,
     },
     async mounted() {
-      // Call getStatus conditionally only if not adding a new interface
-      if (this.device) {
+      // Skip status for Add VLAN (no device) and staged VLANs (negative interfaceId = no backend record)
+      if (this.device && this.intfSetting?.interfaceId > 0) {
         await this.getInterfaceStatus()
       }
     },
@@ -84,8 +84,8 @@
       async onRenewDhcp(device, cb) {
         let interfaceId
         if (this.intfSetting?.device === device) interfaceId = this.intfSetting?.interfaceId
-        else interfaceId = this.interfaces?.find(intf => intf.device === device)?.interfaceId
-        if (interfaceId) {
+        else interfaceId = this.draftInterfaces?.find(intf => intf.device === device)?.interfaceId
+        if (interfaceId && interfaceId > 0) {
           await rpcCall(window.rpc?.networkManager?.renewDhcpLease, [interfaceId], { fallback: null })
           await this.getInterfaceStatus()
         }
@@ -141,33 +141,15 @@
         cb(response ?? null)
       },
 
-      async onSave(newSettings, validate) {
+      async onStage(newSettings, validate) {
         const isValid = await validate()
         if (!isValid) return
-        this.$store.commit('SET_LOADER', true)
-        this.isSaving = true
-        const resultIntf = await this.$store.dispatch('settings/setInterfaces', [newSettings]).finally(() => {
-          this.isSaving = false
-          this.$store.commit('SET_LOADER', false)
-        })
-        if (resultIntf?.success) {
-          this.$vuntangle.toast.add(this.$t('network_settings_saved_successfully'))
-        } else {
-          this.$vuntangle.toast.add(this.$t('rolled_back_settings', [resultIntf.message]))
-        }
-        // return to main interfaces screen on success or error toast to avoid blank screen
-        this.$router.push('/settings/network/interfaces')
-      },
-
-      /** onDelete should be passed for the Edit Interface component.
-       * this.intfSetting should represent the current interface being edited.
-       * Pass the router with the interface path as a callback function,
-       * which will be used for redirection after a successful operation.
-       */
-      onDelete() {
-        this.deleteInterfaceHandler(this.intfSetting, () => {
+        try {
+          await this.$store.dispatch('settings/stageInterfaceUpsert', newSettings)
           this.$router.push('/settings/network/interfaces')
-        })
+        } catch {
+          this.$vuntangle.toast.add(this.$t('vlan_device_derivation_failed'), 'error')
+        }
       },
     },
   }

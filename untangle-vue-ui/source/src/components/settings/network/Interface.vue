@@ -5,15 +5,26 @@
     :features="features"
     @refresh="onRefresh"
     @refresh-status="onInterfaceStatusRefresh"
-    @add-interface="onAddInterface"
     @edit-interface="onEditInterface"
     @delete-interface="onDelete"
     @get-arp-data="getInterfaceArp"
     @set-wireless-intf-logs="setWirelessIntfLogs"
     @set-remap-interfaces="setRemappedInterfaces"
-  />
+  >
+    <template #save-action>
+      <u-btn :min-width="null" :disabled="!interfacesDirty" class="ml-3" @click="onSave">
+        {{ $t('save') }}
+      </u-btn>
+    </template>
+    <template #add-action="{ disabled }">
+      <u-btn :min-width="null" :disabled="disabled" @click="onAddInterface">
+        {{ $t('add_vlan') }}
+      </u-btn>
+    </template>
+  </interfaces>
 </template>
 <script>
+  import cloneDeep from 'lodash/cloneDeep'
   import { Interfaces } from 'vuntangle'
   import settingsMixin from '../settingsMixin'
   import interfaceMixin from './interfaceMixin'
@@ -37,10 +48,15 @@
     }),
 
     computed: {
-      // interfaces filered and grouped (by category)
+      // Deep clone of draft interfaces for the grid display.
       interfaces({ $store }) {
-        return $store.getters['settings/networkSetting'].interfaces || []
+        const draftInterfaces = $store.getters['settings/networkSettingDraft']?.interfaces || []
+        // Clone prevents gridData's $set from decorating draft objects with status fields
+        return cloneDeep(draftInterfaces)
       },
+
+      // Whether any interfaces have been modified (dirty) in the draft.
+      interfacesDirty: ({ $store }) => $store.getters['settings/interfacesDirty'],
     },
 
     mounted() {
@@ -69,7 +85,7 @@
       async getInterfaceArp(symbolicDev, callback) {
         if (!symbolicDev) {
           this.arpEntriesData = []
-          return
+          return callback?.(this.arpEntriesData)
         }
 
         const result = await rpcCall(window.rpc?.networkManager?.getStatus, ['INTERFACE_ARP_TABLE', symbolicDev], {
@@ -151,8 +167,27 @@
         this.getInterfacesStatus()
       },
 
-      async onInterfaceStatusRefresh(device) {
-        if (!device) return
+      async onSave() {
+        this.$store.commit('SET_LOADER', true)
+        try {
+          const draftInterfaces = this.$store.getters['settings/networkSettingDraft']?.interfaces || []
+          const response = await this.$store.dispatch('settings/setInterfaces', draftInterfaces)
+          if (response?.success) {
+            // Re-sync draft from fresh canonical; getNetworkSettings inside is a no-op (already refetched by setInterfaces)
+            await this.$store.dispatch('settings/clearNetworkSettingDraft')
+            await this.$store.dispatch('settings/initializeNetworkSettingDraft')
+            this.getInterfacesStatus()
+            this.$vuntangle.toast.add(this.$t('network_settings_saved_successfully'))
+          } else {
+            this.$vuntangle.toast.add(this.$t('rolled_back_settings', [response?.message]))
+          }
+        } finally {
+          this.$store.commit('SET_LOADER', false)
+        }
+      },
+
+      async onInterfaceStatusRefresh(device, interfaceId) {
+        if (!device || interfaceId < 0) return
 
         const result = await rpcCall(window.rpc?.networkManager?.getInterfaceStatusV2, [device], { fallback: null })
         if (!result || !Array.isArray(this.interfacesStatus)) return
@@ -167,11 +202,9 @@
 
       /**
        * Handle add interface
-       *
-       * @param {string} type intf type to add
        */
-      onAddInterface(type) {
-        this.$router.push(`/settings/network/interfaces/add/${type}`)
+      onAddInterface() {
+        this.$router.push(`/settings/network/interfaces/add/vlan`)
       },
 
       /**

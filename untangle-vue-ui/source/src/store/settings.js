@@ -121,12 +121,40 @@ const actions = {
     if (state.networkSettingDraft !== null) return
     await dispatch('getNetworkSettings')
     if (state.networkSetting) {
-      commit('SET_NETWORK_SETTING_DRAFT', cloneDeep(state.networkSetting))
+      commit('SET_NETWORK_SETTING_DRAFT', { interfaces: cloneDeep(state.networkSetting.interfaces) })
     }
   },
 
   clearNetworkSettingDraft({ commit }) {
     commit('SET_NETWORK_SETTING_DRAFT', null)
+  },
+
+  stageInterfaceUpsert({ state, commit }, intf) {
+    const draft = state.networkSettingDraft
+    if (!draft) return
+
+    const interfaces = [...(draft.interfaces || [])]
+    const idx = interfaces.findIndex(i => i.interfaceId === intf.interfaceId)
+
+    if (idx >= 0) {
+      interfaces[idx] = intf
+    } else {
+      // -1 is the form default; floor of -1 ensures first allocation is -2, never colliding
+      const minId = Math.min(-1, ...interfaces.map(i => i.interfaceId))
+      interfaces.push({ ...intf, interfaceId: minId - 1 })
+    }
+
+    // Derive device for staged VLANs (backend overrides on save)
+    const staged = interfaces[idx >= 0 ? idx : interfaces.length - 1]
+    if (staged.interfaceId < 0) {
+      const parent = interfaces.find(p => p.interfaceId === staged.boundInterfaceId)
+      if (!parent?.systemDev || !staged.vlanid) {
+        throw new Error('vlan_device_derivation_failed')
+      }
+      staged.device = `${parent.systemDev}.${staged.vlanid}`
+    }
+
+    commit('SET_NETWORK_SETTING_DRAFT', { ...draft, interfaces })
   },
 
   /* get system settings configuration */
