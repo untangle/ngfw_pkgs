@@ -84,23 +84,24 @@
                 </span>
               </v-list-item-action>
               <v-list-item-action class="my-0">
-                <v-checkbox
-                  v-model="widget.enabled"
-                  :disabled="!isSupportedWidget(widget)"
-                  hide-details
-                  dense
-                  class="mt-0"
-                  @change="saveWidgetSettings(widget)"
-                />
+                <v-icon v-if="!isSupportedWidget(widget)" small color="grey">mdi-information</v-icon>
+                <v-btn v-else icon x-small @click="toggleWidgetEnabled(widget)">
+                  <v-icon small :color="widget.enabled ? 'grey darken-2' : 'grey lighten-1'">
+                    {{ widget.enabled ? 'mdi-check-circle-outline' : 'mdi-circle-outline' }}
+                  </v-icon>
+                </v-btn>
               </v-list-item-action>
               <v-list-item-content>
-                <v-list-item-title>{{ widgetTitle(widget) }}</v-list-item-title>
-                <v-list-item-subtitle v-if="!isSupportedWidget(widget)">
-                  {{ $t('no_data_available') }}
-                </v-list-item-subtitle>
+                <v-list-item-title
+                  :class="{
+                    'grey--text': !isSupportedWidget(widget),
+                    'font-weight-bold': isSupportedWidget(widget) && widget.enabled,
+                  }"
+                  >{{ widgetTitle(widget) }}</v-list-item-title
+                >
               </v-list-item-content>
               <v-list-item-action class="my-0">
-                <v-btn icon x-small :disabled="!isSupportedWidget(widget)" @click="removeWidget(index)">
+                <v-btn icon x-small @click="removeWidget(index)">
                   <v-icon small :color="widget.markedForDelete ? 'error' : 'grey'">mdi-trash-can-outline</v-icon>
                 </v-btn>
               </v-list-item-action>
@@ -360,6 +361,11 @@
         reportCategories: 'categoriesForNav',
       }),
       dashboardLayoutKey() {
+        // While the manager is open, keep the key stable so existing widget components are not destroyed and
+        // re-mounted (which would cause all of them to refetch data) on every manager edit. The layout still
+        // updates reactively via baseLayout; only newly-added grid-items are created as new components.
+        // After the manager closes the key is recomputed from the final layout and the grid remounts once.
+        if (this.managerVisible) return 'manager-editing'
         // Remount only when widget identity/order changes. GridLayout mutates coordinates during mount; including x/y
         // here would repeatedly remount it before its resize observer is attached.
         return this.baseLayout.map(widget => widget.id).join('|')
@@ -370,6 +376,15 @@
             ['TIME_GRAPH', 'TIME_GRAPH_DYNAMIC', 'PIE_GRAPH', 'TEXT', 'EVENT_LIST'].includes(report.type),
           )
           .map(report => report.uniqueId)
+      },
+      availableReportIds() {
+        const ids = new Set()
+        for (const cat of this.reportCategories) {
+          for (const rep of cat.reports) {
+            ids.add(rep.id)
+          }
+        }
+        return ids
       },
       currentTimeframe() {
         const savedTf = Number(this.dashboardSettings?.timeframe)
@@ -439,6 +454,9 @@
 
       // Check if a widget is supported by the current application. A widget is considered supported if it has a valid component definition and the component is registered in the Vue instance. This is used to determine if a widget can be enabled or displayed in the layout.
       isSupportedWidget(widget) {
+        if (widget.type === 'ReportEntry') {
+          return this.availableReportIds.has(widget.entryId)
+        }
         const definition = this.getWidgetDefinition(widget)
         return Boolean(definition && this.$options.components[definition.component])
       },
@@ -562,6 +580,11 @@
       },
 
       // Save the settings of a specific widget in the dashboard settings manager. This method attempts to save the current state of the specified widget, including its enabled status and other properties. If the save operation fails, the widget's enabled status is reverted to its previous state to maintain consistency. The method is asynchronous and returns a promise that resolves when the operation is complete.
+      toggleWidgetEnabled(widget) {
+        widget.enabled = !widget.enabled
+        this.saveWidgetSettings(widget)
+      },
+
       async saveWidgetSettings(widget) {
         const enabled = widget.enabled
         if (!(await this.saveManagerWidgetSettings())) {
@@ -776,6 +799,7 @@
 
       // Check if a widget is renderable. A widget is renderable if it is enabled and has a valid component definition. This is used to filter out widgets that should not be displayed in the layout.
       isRenderableWidget(widget) {
+        if (!this.isSupportedWidget(widget)) return false
         const definition = this.getWidgetDefinition(widget)
         return Boolean(widget.enabled !== false && definition && this.$options.components[definition.component])
       },
@@ -982,6 +1006,15 @@
 
   .dashboard-manager__list ::v-deep .v-list-item {
     padding-left: 4px;
+    min-height: 36px;
+  }
+
+  .dashboard-manager__list ::v-deep .v-list-item__title {
+    font-size: 14px;
+  }
+
+  .dashboard-manager__list ::v-deep .v-list-item__action .v-icon {
+    font-size: 20px !important;
   }
 
   .dashboard-manager__list ::v-deep .dashboard-manager__widget--marked-for-delete {

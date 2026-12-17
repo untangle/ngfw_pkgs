@@ -246,7 +246,7 @@
   .report-widget-dialog {
     display: flex;
     flex-direction: column;
-    height: 690px;
+    height: 620px;
     max-height: calc(100vh - 170px);
     gap: 16px;
     overflow: hidden;
@@ -283,6 +283,7 @@
     min-height: 390px;
     flex: 0 0 auto;
     ::v-deep .v-card__title .v-btn:has(.mdi-refresh),
+    ::v-deep .v-card__title .v-btn:has(.mdi-arrow-expand),
     ::v-deep .v-card__title .v-btn:has(.mdi-eye-off-outline),
     ::v-deep .v-card__title .v-btn:has(.mdi-eye-outline) {
       display: none;

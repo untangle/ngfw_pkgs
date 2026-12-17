@@ -851,7 +851,8 @@ const util = {
   buildPreviewTimeRange(timeframeHours, serverClockOffsetMs) {
     const offset = serverClockOffsetMs || 0
     const hours = timeframeHours || 1
-    return { period: [Date.now() + offset - hours * 3600000, null] }
+    const now = Date.now() + offset
+    return { period: [now - hours * 3600000, now] }
   },
 }
 
