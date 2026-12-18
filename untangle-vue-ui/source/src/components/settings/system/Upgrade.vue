@@ -310,30 +310,18 @@
       },
 
       // Initiates the upgrade process, showing a dialog to the user
-      async upgrade() {
+      upgrade() {
         Util.ignoreExceptions = true
-        this.ignoreUpgradeExceptions = true
 
         this.upgradeDialog = true
         this.upgradeDialogTitle = this.$t('launching_message')
         this.showSpinner = true
 
-        try {
-          await new Promise((resolve, reject) => {
-            window.rpc.systemManager.upgrade((res, err) => {
-              // VM shuts down during upgrade so err is expected — either way proceed
-              this.showSpinner = false
-              this.startProcessingUpgradePhase()
-              if (err) {
-                reject(err)
-              } else {
-                resolve(res)
-              }
-            })
-          })
-        } catch (ex) {
-          Util.handleException(ex)
-        }
+        // VM shuts down during upgrade so err is expected — either way proceed to processing phase
+        window.rpc.systemManager.upgrade(() => {
+          this.showSpinner = false
+          this.startProcessingUpgradePhase()
+        })
       },
 
       // Starts the 180-second processing wait before showing the final message
