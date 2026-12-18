@@ -1,12 +1,8 @@
 <template>
   <v-container>
     <!-- Upgrades settings section -->
-    <!-- Upgrade status alert -->
     <u-alert class="my-4">
-      <div v-if="isCheckingUpgrade">
-        <v-progress-circular indeterminate size="26" color="aristaMediumBlue" />
-      </div>
-      <template v-else-if="upgradeText">
+      <template v-if="upgradeText">
         {{ $t('system_running_latest_version') }}
       </template>
       <template v-else-if="showUpgradeIssues">
@@ -74,13 +70,12 @@
   </v-container>
 </template>
 <script>
-  import { VProgressCircular } from 'vuetify/lib'
   import { ApplianceUpgrade } from 'vuntangle'
   import store from '@/store'
   import Util from '@/util/setupUtil'
 
   export default {
-    components: { ApplianceUpgrade, VProgressCircular },
+    components: { ApplianceUpgrade },
     data: () => ({
       showUpgradeButton: false,
       isUpgradeAvailable: null,
@@ -105,9 +100,6 @@
 
     computed: {
       settings: ({ $store }) => $store.getters['settings/systemSetting'],
-      isCheckingUpgrade() {
-        return !this.upgradeText && !this.showUpgradeIssues && !this.showUpgradeButton
-      },
     },
 
     created() {
