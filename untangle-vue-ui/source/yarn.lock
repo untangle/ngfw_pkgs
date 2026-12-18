@@ -8374,7 +8374,7 @@ vuex@^3.6.2:
 
 "vuntangle@git+ssh://git@github.com/untangle/vuntangle.git#ngfw-17.5-release":
   version "1.60.10"
-  resolved "git+ssh://git@github.com/untangle/vuntangle.git#7f1f0e788b7585fae06b80be84dda04f8d3e42cf"
+  resolved "git+ssh://git@github.com/untangle/vuntangle.git#bc20d2ab8d39056d8b0f10ca58c4d38568817feb"
   dependencies:
     "@ag-grid-community/client-side-row-model" "^25.3.0"
     "@ag-grid-community/core" "^25.3.0"
