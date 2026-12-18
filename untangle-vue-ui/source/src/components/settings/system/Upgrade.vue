@@ -303,20 +303,23 @@
 
       // Initiates the upgrade process, showing a dialog to the user
       upgrade() {
+        // start ignoring all exceptions
         Util.ignoreExceptions = true
 
         this.upgradeDialog = true
         this.upgradeDialogTitle = this.$t('launching_message')
         this.showSpinner = true
 
-        // VM shuts down during upgrade so err is expected — either way proceed to processing phase
+        // the upgrade will shut down the untangle-vm so often this returns an exception
+        // either way show a wait dialog...
         window.rpc.systemManager.upgrade(() => {
           this.showSpinner = false
           this.startProcessingUpgradePhase()
         })
       },
 
-      // Starts the 180-second processing wait before showing the final message
+      // the untangle-vm is shutdown, just show a message dialog box for 45 seconds so the user won't poke at things.
+      // then refresh browser.
       startProcessingUpgradePhase() {
         this.upgradeDialog = true
         this.showSpinner = false
