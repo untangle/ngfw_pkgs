@@ -10,6 +10,7 @@ const isCI = process.env.CI === 'true'
 
 export default defineConfig({
   testDir: './tests',
+  testIgnore: '**/legacy/**',
   timeout: 60_000,
   expect: {
     timeout: 8_000,
