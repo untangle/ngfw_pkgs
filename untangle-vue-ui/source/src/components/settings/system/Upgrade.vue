@@ -105,6 +105,7 @@
     created() {
       this.$store.dispatch('settings/getSystemSettings', false)
       this.checkUpgrades()
+      console.log('*******Upgrade.vue created() called*****')
     },
 
     methods: {
@@ -321,6 +322,7 @@
       // the untangle-vm is shutdown, just show a message dialog box for 45 seconds so the user won't poke at things.
       // then refresh browser.
       startProcessingUpgradePhase() {
+        console.log('processing message')
         this.upgradeDialog = true
         this.showSpinner = false
         this.upgradeDialogTitle = this.$t('upgrade_message')
@@ -332,6 +334,7 @@
 
       // Displays the final message after the upgrade is complete
       showUpgradeFinalMessage() {
+        console.log('final message')
         this.showSpinner = false
         this.showDialog = true
         this.reloadOnClose = true
