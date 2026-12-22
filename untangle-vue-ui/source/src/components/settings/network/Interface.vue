@@ -170,10 +170,9 @@
       async onSave() {
         this.$store.commit('SET_LOADER', true)
         try {
-          const draftInterfaces = this.$store.getters['settings/networkSettingDraft']?.interfaces || []
-          const response = await this.$store.dispatch('settings/setInterfaces', draftInterfaces)
+          const response = await this.$store.dispatch('settings/saveInterfacesDraft')
           if (response?.success) {
-            // Re-sync draft from fresh canonical; getNetworkSettings inside is a no-op (already refetched by setInterfaces)
+            // Re-sync draft from fresh canonical after successful save
             await this.$store.dispatch('settings/clearNetworkSettingDraft')
             await this.$store.dispatch('settings/initializeNetworkSettingDraft')
             this.getInterfacesStatus()

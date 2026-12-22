@@ -129,6 +129,14 @@ const actions = {
     commit('SET_NETWORK_SETTING_DRAFT', null)
   },
 
+  /**
+   * Stages an interface for addition or update in the network settings draft.
+   * If the interface already exists, it updates it; otherwise, it adds a new interface.
+   * For VLAN interfaces, it derives the device name based on the parent interface and VLAN ID.
+   *
+   * @param {object} context - Vuex action context containing state and commit methods.
+   * @param {object} intf - The interface object to be staged for addition or update.
+   */
   stageInterfaceUpsert({ state, commit }, intf) {
     const draft = state.networkSettingDraft
     if (!draft) return
@@ -144,7 +152,7 @@ const actions = {
       interfaces.push({ ...intf, interfaceId: minId - 1 })
     }
 
-    // Derive device for staged VLANs (backend overrides on save)
+    // Derive device for new staged VLANs only (backend still owns device for persisted VLANs until Save)
     const staged = interfaces[idx >= 0 ? idx : interfaces.length - 1]
     if (staged.interfaceId < 0) {
       const parent = interfaces.find(p => p.interfaceId === staged.boundInterfaceId)
@@ -152,9 +160,47 @@ const actions = {
         throw new Error('vlan_device_derivation_failed')
       }
       staged.device = `${parent.systemDev}.${staged.vlanid}`
+      // A stale persisted VLAN (VLAN ID changed but not yet saved) may hold the same device in the draft
+      if (interfaces.some(i => i.interfaceId !== staged.interfaceId && i.device === staged.device)) {
+        throw Object.assign(new Error('vlan_device_conflict'), {
+          device: staged.device,
+          vlanid: staged.vlanid,
+          parentName: parent.name,
+        })
+      }
     }
 
     commit('SET_NETWORK_SETTING_DRAFT', { ...draft, interfaces })
+  },
+
+  /**
+   * Stages an interface for deletion in the network settings draft.
+   * It removes the specified interface from the draft's interfaces array.
+   *
+   * @param {object} context - Vuex action context containing state and commit methods.
+   * @param {object} intf - The interface object to be staged for deletion.
+   */
+  stageInterfaceDelete({ state, commit }, intf) {
+    const draft = state.networkSettingDraft
+    if (!draft) return
+    const interfaces = (draft.interfaces || []).filter(i => i.interfaceId !== intf.interfaceId)
+    commit('SET_NETWORK_SETTING_DRAFT', { ...draft, interfaces })
+  },
+
+  /**
+   * Saves the current network settings draft to the backend.
+   * It creates a payload containing the current network settings and the staged interfaces,
+   * then dispatches the 'setNetworkSettingV2' action to persist the changes.
+   *
+   * @param {object} context - Vuex action context containing state and dispatch methods.
+   * @returns {Promise<object>} A promise that resolves with the result of the save operation.
+   */
+  async saveInterfacesDraft({ state, dispatch }) {
+    const draft = state.networkSettingDraft
+    if (!draft) return { success: false, message: 'No draft' }
+    const payload = cloneDeep(state.networkSetting)
+    payload.interfaces = cloneDeep(draft.interfaces || [])
+    return await dispatch('setNetworkSettingV2', payload)
   },
 
   /* get system settings configuration */
@@ -411,23 +457,6 @@ const actions = {
     })
     // Save updated interface list
     return await dispatch('setNetworkSettingV2', networkSettings)
-  },
-
-  /* Delete selected Interface and update all interfaces */
-  async deleteInterface({ state, dispatch }, intf) {
-    try {
-      const networkSettings = cloneDeep(state.networkSetting)
-      const index = networkSettings.interfaces.findIndex(i => i.interfaceId === intf.interfaceId)
-
-      /* Selected interfaces will be removed from the list of interfaces */
-      if (index >= 0) {
-        networkSettings.interfaces.splice(index, 1)
-      }
-      return await dispatch('setNetworkSettingV2', networkSettings)
-    } catch (err) {
-      Util.handleException(err)
-      return false
-    }
   },
 
   // fetch uri settings

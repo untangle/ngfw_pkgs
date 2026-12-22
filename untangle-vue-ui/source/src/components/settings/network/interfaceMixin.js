@@ -11,12 +11,15 @@ export default {
      * @param {*} intf the interface to delete
      * @param {*} successCallback callback to be executed in case of success
      */
-    deleteInterfaceHandler(intf, successCallback = () => {}) {
+    deleteInterfaceHandler(intf) {
       // We don't allow deletion of NIC or WIFI interfaces from the UI
       // Still added this check to prevent accidental deletion
       if (intf.type === 'NIC' || intf.type === 'WIFI') return
 
-      const interfacesCopy = cloneDeep(this.$store.getters['settings/interfaces'])
+      // Use staged interfaces so earlier Add/Update/Delete changes in this session are reflected
+      const interfacesCopy = cloneDeep(
+        this.$store.getters['settings/networkSettingDraft']?.interfaces || this.$store.getters['settings/interfaces'],
+      )
       const affectedInterfaces = this.getAffectedBridgedInterfaces(intf, interfacesCopy)
       if (affectedInterfaces.length) {
         this.$vuntangle.dialog.show({
@@ -27,9 +30,6 @@ export default {
           componentProps: {
             intf,
             affectedInterfaces,
-          },
-          componentEvents: {
-            update: successCallback,
           },
         })
       } else if (intf.type === 'VLAN') {
@@ -43,7 +43,9 @@ export default {
             intf,
           },
           componentEvents: {
-            update: successCallback,
+            update: confirmed => {
+              this.$store.dispatch('settings/stageInterfaceDelete', confirmed)
+            },
           },
         })
       }

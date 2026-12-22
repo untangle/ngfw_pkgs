@@ -147,8 +147,12 @@
         try {
           await this.$store.dispatch('settings/stageInterfaceUpsert', newSettings)
           this.$router.push('/settings/network/interfaces')
-        } catch {
-          this.$vuntangle.toast.add(this.$t('vlan_device_derivation_failed'), 'error')
+        } catch (e) {
+          const msg =
+            e?.message === 'vlan_device_conflict'
+              ? this.$t('vlan_device_conflict', { device: e.device, vlanid: e.vlanid, parentName: e.parentName })
+              : this.$t('vlan_device_derivation_failed')
+          this.$vuntangle.toast.add(msg, 'error')
         }
       },
     },
