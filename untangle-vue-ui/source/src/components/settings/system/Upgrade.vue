@@ -54,14 +54,17 @@
       </v-card>
     </v-dialog>
 
-    <v-dialog v-model="showDialog" persistent max-width="470">
+    <v-dialog v-model="showDialog" persistent max-width="550">
       <v-card>
-        <v-card-title>
-          <v-progress-circular v-if="showSpinner" indeterminate size="20" class="mr-2" />
+        <v-card-title class="text-h6 black--text">
           {{ title }}
+          <v-progress-circular v-if="showSpinner" indeterminate size="18" class="ml-4" />
         </v-card-title>
-        <v-card-text><div v-html="text"></div></v-card-text>
-        <v-card-actions>
+
+        <v-card-text style="padding-left: 30px; padding-top: 6px">
+          <div class="text-body-1 black--text" v-html="text"></div>
+        </v-card-text>
+        <v-card-actions v-if="showDialogOkButton">
           <v-spacer />
           <u-btn @click="closeWarning">{{ $t('ok') }}</u-btn>
         </v-card-actions>
@@ -95,7 +98,7 @@
       title: '',
       text: '',
       showDialog: false,
-      reloadOnClose: false,
+      showDialogOkButton: true,
     }),
 
     computed: {
@@ -105,17 +108,12 @@
     created() {
       this.$store.dispatch('settings/getSystemSettings', false)
       this.checkUpgrades()
-      console.log('*******Upgrade.vue created() called*****')
     },
 
     methods: {
-      // Closes the warning dialog and reloads the page after the upgrade is complete if the reloadOnClose flag is set
       closeWarning() {
         this.showDialog = false
-        if (this.reloadOnClose) {
-          this.reloadOnClose = false
-          window.location.reload()
-        }
+        this.showDialogOkButton = true
       },
 
       // Checks for available upgrades and updates the UI accordingly
@@ -314,32 +312,25 @@
         // the upgrade will shut down the untangle-vm so often this returns an exception
         // either way show a wait dialog...
         window.rpc.systemManager.upgrade(() => {
+          this.upgradeDialog = false
           this.showSpinner = false
           this.startProcessingUpgradePhase()
         })
       },
 
-      // the untangle-vm is shutdown, just show a message dialog box for 45 seconds so the user won't poke at things.
+      // the untangle-vm is shutdown, just show a message dialog box for 3 minutes so the user won't poke at things.
       // then refresh browser.
       startProcessingUpgradePhase() {
-        console.log('processing message')
-        this.upgradeDialog = true
-        this.showSpinner = false
-        this.upgradeDialogTitle = this.$t('upgrade_message')
-        setTimeout(() => {
-          this.upgradeDialog = false
-          this.showUpgradeFinalMessage()
-        }, 180000)
-      },
-
-      // Displays the final message after the upgrade is complete
-      showUpgradeFinalMessage() {
-        console.log('final message')
-        this.showSpinner = false
+        this.showDialogOkButton = false
+        this.showSpinner = true
         this.showDialog = true
-        this.reloadOnClose = true
-        this.title = this.$t('upgrade_in_progress')
+        this.title = this.$t('upgrade_message')
         this.text = this.$t('upgrade_complete_message')
+        setTimeout(() => {
+          this.showSpinner = false
+          this.showDialog = false
+          window.location.reload()
+        }, 180000)
       },
 
       /**
