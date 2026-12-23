@@ -277,8 +277,11 @@
           )
           if (!this.checkDownloadStatus) return
 
+          const currentCount = parseFloat(result.downloadCurrentFileCount)
+          const totalFiles = Math.max(parseFloat(result.downloadTotalFileCount) || 1, currentCount)
+
           this.downloadText =
-            `${this.$t('package')}: ${result.downloadCurrentFileCount} / ${result.downloadTotalFileCount}<br>` +
+            `${this.$t('package')}: ${result.downloadCurrentFileCount} / ${totalFiles}<br>` +
             `${this.$t('speed')}: ${result.downloadCurrentFileRate}`
 
           let fileProgress = 0
@@ -286,10 +289,8 @@
             fileProgress = parseFloat(result.downloadCurrentFileProgress.replace('%', '')) / 100
           }
 
-          let fileIndex = parseFloat(result.downloadCurrentFileCount)
+          let fileIndex = currentCount
           if (fileIndex > 0) fileIndex -= 1
-
-          const totalFiles = parseFloat(result.downloadTotalFileCount) || 1
           const percent = (fileIndex + fileProgress) / totalFiles
           this.downloadProgress = 0.99 * percent
 
