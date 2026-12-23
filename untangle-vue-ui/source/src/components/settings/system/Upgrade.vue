@@ -40,9 +40,10 @@
     <!-- Download Progress Dialog -->
     <v-dialog v-model="downloadDialog" persistent max-width="420">
       <v-card class="pa-4 text-center">
+        <v-card-title class="justify-center">{{ downloadDialogTitle }}</v-card-title>
         <v-progress-circular v-if="downloadProgress === 0" indeterminate size="32" class="mb-3" />
         <v-progress-linear v-else :value="downloadProgress * 100" height="8" class="mb-3" />
-        <div>{{ downloadText }}</div>
+        <div v-html="downloadText"></div>
       </v-card>
     </v-dialog>
 
@@ -53,12 +54,20 @@
       </v-card>
     </v-dialog>
 
-    <v-dialog v-model="showDialog" persistent max-width="300">
-      <v-card class="pa-4 text-center">
-        <v-progress-circular v-if="showSpinner" indeterminate size="24" class="mb-3" />
-        <v-card-title>{{ title }}</v-card-title>
-        <v-card-text>{{ text }}</v-card-text>
-        <u-btn @click="closeWarning">{{ $t('ok') }}</u-btn>
+    <v-dialog v-model="showDialog" persistent max-width="550">
+      <v-card>
+        <v-card-title class="text-h6 black--text">
+          {{ title }}
+          <v-progress-circular v-if="showSpinner" indeterminate size="18" class="ml-4" />
+        </v-card-title>
+
+        <v-card-text style="padding-left: 30px; padding-top: 6px">
+          <div class="text-body-1 black--text" v-html="text"></div>
+        </v-card-text>
+        <v-card-actions v-if="showDialogOkButton">
+          <v-spacer />
+          <u-btn @click="closeWarning">{{ $t('ok') }}</u-btn>
+        </v-card-actions>
       </v-card>
     </v-dialog>
   </v-container>
@@ -79,6 +88,7 @@
       diskHealthMessage: '',
       diskHealthDialog: false,
       downloadDialog: false,
+      downloadDialogTitle: '',
       downloadText: '',
       checkDownloadStatus: false,
       downloadProgress: 0,
@@ -88,7 +98,7 @@
       title: '',
       text: '',
       showDialog: false,
-      reloadOnClose: false,
+      showDialogOkButton: true,
     }),
 
     computed: {
@@ -101,13 +111,9 @@
     },
 
     methods: {
-      // Closes the warning dialog and reloads the page after the upgrade is complete if the reloadOnClose flag is set
       closeWarning() {
         this.showDialog = false
-        if (this.reloadOnClose) {
-          this.reloadOnClose = false
-          window.location.reload()
-        }
+        this.showDialogOkButton = true
       },
 
       // Checks for available upgrades and updates the UI accordingly
@@ -142,10 +148,13 @@
           const issueKeys = Object.keys(issues)
           const numIssues = issueKeys.length
           if (numIssues === 0) {
+            // Enable Upgrade Now button
             this.showUpgradeButton = true
             this.upgradeIssueText = ''
           } else {
+            // Hide UpgradeNow button if having any system issue
             this.showUpgradeButton = false
+            // Display upgrade issues message
             this.upgradeIssueText = this.formatIssueMessage(issueKeys)
             this.showUpgradeIssues = true
           }
@@ -158,14 +167,16 @@
 
       // Formats the issue message based on the provided issue keys, returning a string with the appropriate messages for each issue
       formatIssueMessage(issueKeys) {
+        // Display upgrade issues message
         let msg = `${this.$t('upgrades_are_ready_but_unable_to_install')}<br/>`
+        // Iterate through each upgrade issue and list them
         issueKeys.forEach(issue => {
           switch (issue) {
             case 'LOW_DISK':
               msg += `• ${this.$t('not_enough_disk_space')}<br/>`
               break
             default:
-              msg += `• ${this.$t('unknown_issue')}: ${issue}<br/>`
+              msg += `• ${this.$t('unknown_issue')} ${issue}<br/>`
               break
           }
         })
@@ -231,65 +242,59 @@
 
       // Initiates the download of upgrades and handles the download status
       async downloadUpgrades() {
-        this.downloadText = this.$t('downloading_upgrade')
+        this.downloadDialogTitle = this.$t('downloading_upgrade')
+        this.downloadDialog = true
         this.checkDownloadStatus = true
+        this.getDownloadStatus()
 
-        this.$store.commit('SET_LOADER', true)
         try {
           const downloadUpgrades = await new Promise((resolve, reject) =>
             window.rpc.systemManager.downloadUpgrades((res, err) => (err ? reject(err) : resolve(res))),
           )
           this.checkDownloadStatus = false
+          this.downloadDialog = false
           if (downloadUpgrades) {
             this.upgrade()
           } else {
-            this.showDialog = true
             this.title = this.$t('warning')
             this.text = this.$t('downloading_failed')
+            this.showDialog = true
             this.setSkipDiskCheckFlag(false)
           }
-          this.getDownloadStatus()
         } catch (ex) {
           Util.handleException(ex)
-        } finally {
-          this.$store.commit('SET_LOADER', false)
+          this.checkDownloadStatus = false
+          this.downloadDialog = false
         }
       },
 
       // Fetches the download status and updates the progress dialog
       async getDownloadStatus() {
         if (!this.checkDownloadStatus) return
-        this.downloadDialog = true
         try {
-          let downloadStatus = await window.rpc.systemManager.getDownloadStatus()
+          const result = await new Promise((resolve, reject) =>
+            window.rpc.systemManager.getDownloadStatus((res, err) => (err ? reject(err) : resolve(res))),
+          )
           if (!this.checkDownloadStatus) return
 
-          downloadStatus =
-            `${this.$t('package')}: ${downloadStatus.downloadCurrentFileCount} / ${
-              downloadStatus.downloadTotalFileCount
-            }<br>` + `${this.$t('speed')}: ${downloadStatus.downloadCurrentFileRate}`
+          const currentCount = parseFloat(result.downloadCurrentFileCount)
+          const totalFiles = Math.max(parseFloat(result.downloadTotalFileCount) || 1, currentCount)
 
-          // Calculate progress
+          this.downloadText =
+            `${this.$t('package')}: ${result.downloadCurrentFileCount} / ${totalFiles}<br>` +
+            `${this.$t('speed')}: ${result.downloadCurrentFileRate}`
+
           let fileProgress = 0
-          if (downloadStatus.downloadCurrentFileProgress) {
-            fileProgress = parseFloat(downloadStatus.downloadCurrentFileProgress.replace('%', '')) / 100
+          if (result.downloadCurrentFileProgress) {
+            fileProgress = parseFloat(result.downloadCurrentFileProgress.replace('%', '')) / 100
           }
 
-          let fileIndex = parseFloat(downloadStatus.downloadCurrentFileCount)
+          let fileIndex = currentCount
           if (fileIndex > 0) fileIndex -= 1
-
-          const totalFiles = downloadStatus.downloadTotalFileCount || 1
-
           const percent = (fileIndex + fileProgress) / totalFiles
-
           this.downloadProgress = 0.99 * percent
 
-          if (percent < 1 && this.checkDownloadStatus) {
-            setTimeout(() => this.getDownloadStatus(), 500)
-          } else {
-            // completed
-            this.downloadDialog = false
-          }
+          setTimeout(() => this.getDownloadStatus(), 500)
         } catch (ex) {
           Util.handleException(ex)
           this.downloadDialog = false
@@ -297,45 +302,36 @@
       },
 
       // Initiates the upgrade process, showing a dialog to the user
-      async upgrade() {
+      upgrade() {
+        // start ignoring all exceptions
         Util.ignoreExceptions = true
-        this.ignoreUpgradeExceptions = true
 
         this.upgradeDialog = true
         this.upgradeDialogTitle = this.$t('launching_message')
         this.showSpinner = true
 
-        try {
-          await new Promise((resolve, reject) => {
-            window.rpc.systemManager.upgrade((res, err) => {
-              if (err) {
-                reject(err)
-                return
-              }
-              this.startProcessingUpgradePhase()
-              this.showSpinner = false
-              resolve(res)
-            })
-          })
-        } catch (ex) {
-          Util.handleException(ex)
-        }
+        // the upgrade will shut down the untangle-vm so often this returns an exception
+        // either way show a wait dialog...
+        window.rpc.systemManager.upgrade(() => {
+          this.upgradeDialog = false
+          this.showSpinner = false
+          this.startProcessingUpgradePhase()
+        })
       },
 
-      // Starts the processing phase of the upgrade, showing a message to the user
+      // the untangle-vm is shutdown, just show a message dialog box for 3 minutes so the user won't poke at things.
+      // then refresh browser.
       startProcessingUpgradePhase() {
-        this.upgradeDialogTitle = this.$t('upgrade_message')
-        this.upgradeDialog = false
-        this.showUpgradeFinalMessage()
-      },
-
-      // Displays the final message after the upgrade is complete
-      showUpgradeFinalMessage() {
-        this.showSpinner = false
+        this.showDialogOkButton = false
+        this.showSpinner = true
         this.showDialog = true
-        this.reloadOnClose = true
-        this.title = this.$t('upgrade_in_progress')
+        this.title = this.$t('upgrade_message')
         this.text = this.$t('upgrade_complete_message')
+        setTimeout(() => {
+          this.showSpinner = false
+          this.showDialog = false
+          window.location.reload()
+        }, 180000)
       },
 
       /**
