@@ -201,7 +201,7 @@
                 v-on="on"
               >
                 <v-icon small class="mr-2">mdi-clock-outline</v-icon>
-                {{ $t(since) }}
+                <span class="mr-1">{{ $t('since') }}:</span>{{ $t(since) }}
                 <v-icon small class="ml-2">mdi-menu-down</v-icon>
               </u-btn>
             </template>
@@ -1075,7 +1075,7 @@
   }
 
   .dashboard-toolbar__since {
-    width: 160px;
+    width: 200px;
   }
 
   .dashboard-toolbar__button .v-icon {
