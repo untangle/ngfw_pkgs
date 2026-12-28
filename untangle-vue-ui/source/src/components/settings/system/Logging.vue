@@ -2,6 +2,7 @@
   <appliance-logging
     :base64-decode-logs="false"
     :native-export="false"
+    :export-loading="exporting"
     :log-prop="logs"
     :tabs="['uvm']"
     @tab-switched="onLogsTabChanged"
@@ -27,6 +28,7 @@
     data() {
       return {
         logs: null,
+        exporting: false,
       }
     },
     /**
@@ -77,6 +79,8 @@
        * Triggers a download of the system support logs via a specific API endpoint.
        */
       async onExportLogs() {
+        if (this.exporting) return
+        this.exporting = true
         try {
           await util.downloadFile('/admin/download', {
             type: 'SystemSupportLogs',
@@ -86,6 +90,8 @@
           util.handleException(ex)
           this.$vuntangle.toast.add(this.$vuntangle.$t('export_failed_try_again'), 'error')
           return { success: false }
+        } finally {
+          this.exporting = false
         }
       },
     },
