@@ -1,5 +1,6 @@
 # Authentication state
 .auth/
+.env.ngfw.local
 playwright/.auth/
 
 # Dependencies
