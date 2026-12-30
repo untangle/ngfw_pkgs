@@ -57,12 +57,24 @@
               multiple
               chips
               small-chips
-              deletable-chips
               dense
               outlined
               hide-details
               class="mt-1"
-            />
+            >
+              <template #selection="{ item, select, selected, disabled }">
+                <v-chip
+                  small
+                  close
+                  :disabled="disabled"
+                  :input-value="selected"
+                  @click="select"
+                  @click:close="displayColumns.splice(displayColumns.indexOf(item), 1)"
+                >
+                  {{ getColumnDisplayText(item) }}
+                </v-chip>
+              </template>
+            </v-combobox>
           </div>
         </div>
       </div>
@@ -228,6 +240,10 @@
           : []
         this.displayColumns = value ? null : defaultColumns
       },
+      getColumnDisplayText(fieldName) {
+        const option = this.displayColumnOptions.find(opt => opt.value === fieldName)
+        return option ? option.text : fieldName
+      },
       addWidget() {
         if (!this.selectedReport || !this.selectedReportSupported) {
           return
@@ -246,7 +262,7 @@
   .report-widget-dialog {
     display: flex;
     flex-direction: column;
-    height: 690px;
+    height: 620px;
     max-height: calc(100vh - 170px);
     gap: 16px;
     overflow: hidden;
@@ -283,6 +299,7 @@
     min-height: 390px;
     flex: 0 0 auto;
     ::v-deep .v-card__title .v-btn:has(.mdi-refresh),
+    ::v-deep .v-card__title .v-btn:has(.mdi-arrow-expand),
     ::v-deep .v-card__title .v-btn:has(.mdi-eye-off-outline),
     ::v-deep .v-card__title .v-btn:has(.mdi-eye-outline) {
       display: none;

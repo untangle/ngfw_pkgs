@@ -155,11 +155,14 @@ router.beforeEach(async (to, from, next) => {
     }
 
     // Start/stop metrics polling based on whether the route requires it
-    // /apps routes always require metrics; other routes opt-in via meta.requiresMetrics
+    // routes /apps and /dashboard always require metrics; other routes opt-in via meta.requiresMetrics
     // Metrics are not available in standalone Reports context
+    // TODO - post Vue/iframe migration: start MetricsPollingService globally at app boot and remove route-specific logic
     if (!isReportsContext) {
-      const fromRequiresMetrics = from?.path?.startsWith('/apps') || from?.meta?.requiresMetrics
-      const toRequiresMetrics = to?.path?.startsWith('/apps') || to?.meta?.requiresMetrics
+      const fromRequiresMetrics =
+        from?.path?.startsWith('/apps') || from?.path?.startsWith('/dashboard') || from?.meta?.requiresMetrics
+      const toRequiresMetrics =
+        to?.path?.startsWith('/apps') || to?.path?.startsWith('/dashboard') || to?.meta?.requiresMetrics
       if (toRequiresMetrics && !fromRequiresMetrics) {
         MetricsPollingService.start()
       } else if (fromRequiresMetrics && !toRequiresMetrics) {

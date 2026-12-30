@@ -195,10 +195,12 @@
       this.clearRefreshTimeout()
     },
     methods: {
+      // Clear any existing refresh timeout to prevent multiple timers from running.
       clearRefreshTimeout() {
         clearTimeout(this.refreshTimeout)
         this.refreshTimeout = null
       },
+      // Schedule the next refresh based on the current interval. If the interval is 0 (Never), no refresh will be scheduled.
       scheduleRefresh() {
         this.clearRefreshTimeout()
         if (this.localInterval > 0) {
@@ -212,6 +214,7 @@
         this.localInterval = this._savedInterval
         this.menuOpen = false
       },
+      // This is triggered by the "Open in Reports" menu item.
       openInReports() {
         if (!this.report) return
         this.$router.push({
@@ -222,6 +225,7 @@
           },
         })
       },
+      // Handle the fetch-data event from the PreviewReport component. This method is responsible for fetching the report data and scheduling the next refresh.
       onIntervalChange(value) {
         this.scheduleRefresh()
         this.$emit('update:interval', value)
