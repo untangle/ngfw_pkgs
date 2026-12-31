@@ -147,18 +147,8 @@
         callback?.(this.wirelessLogs)
       },
 
-      /** Updates the remapped interfaces and invokes a callback with the response. */
       async setRemappedInterfaces(interfaces) {
-        this.$store.commit('SET_LOADER', true)
-        const response = await this.$store
-          .dispatch('settings/setInterfaces', interfaces)
-          .finally(() => this.$store.commit('SET_LOADER', false))
-        if (response?.success) {
-          this.$vuntangle.toast.add(this.$t('interfaces_remapped_successfully'))
-          this.getInterfacesStatus()
-        } else {
-          this.$vuntangle.toast.add(this.$t('rolled_back_settings', [response.message]))
-        }
+        await this.$store.dispatch('settings/stageInterfaceRemap', interfaces)
       },
 
       async onRefresh() {
@@ -178,7 +168,7 @@
             this.getInterfacesStatus()
             this.$vuntangle.toast.add(this.$t('network_settings_saved_successfully'))
           } else {
-            this.$vuntangle.toast.add(this.$t('rolled_back_settings', [response?.message]))
+            this.$vuntangle.toast.add(this.$t('network_settings_save_failed', [response?.message]), 'error')
           }
         } finally {
           this.$store.commit('SET_LOADER', false)

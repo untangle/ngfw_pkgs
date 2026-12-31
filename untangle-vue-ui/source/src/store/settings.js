@@ -188,6 +188,18 @@ const actions = {
   },
 
   /**
+   * Stages the remap dialog result in the network settings draft.
+   *
+   * @param {object} context - Vuex action context containing state and commit methods.
+   * @param {Array} remapResult - Updated physical interface array emitted by the remap dialog event.
+   */
+  stageInterfaceRemap({ state, commit }, remapResult) {
+    const draft = state.networkSettingDraft
+    if (!draft) return
+    commit('SET_NETWORK_SETTING_DRAFT', { ...draft, interfaces: remapResult })
+  },
+
+  /**
    * Saves the current network settings draft to the backend.
    * It creates a payload containing the current network settings and the staged interfaces,
    * then dispatches the 'setNetworkSettingV2' action to persist the changes.
@@ -327,17 +339,10 @@ const actions = {
     try {
       payload.javaClass = 'com.untangle.uvm.network.generic.NetworkSettingsGeneric'
       const data = new Promise(resolve => {
-        window.rpc.networkManager.setNetworkSettingsV2((ex, result) => {
+        window.rpc.networkManager.setNetworkSettingsV2((_result, ex) => {
           if (ex) {
             Util.handleException(ex)
-            return resolve({ success: false, message: ex?.toString()?.slice(0, 100) || 'Unknown error' })
-          }
-          if (result?.code && result?.message) {
-            Util.handleException(result.message)
-            return resolve({
-              success: false,
-              message: result.message.slice(0, 100),
-            })
+            return resolve({ success: false, message: ex?.message?.slice(0, 100) })
           }
           dispatch('getNetworkSettings', true)
           return resolve({ success: true })
@@ -346,6 +351,7 @@ const actions = {
       return data
     } catch (err) {
       Util.handleException(err)
+      return { success: false, message: err?.toString()?.slice(0, 100) || 'Unknown error' }
     }
   },
 
